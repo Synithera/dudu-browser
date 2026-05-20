@@ -1469,7 +1469,8 @@
     "archivePreviewCount": "{{count}} профилей готово к импорту",
     "archiveVersion": "Экспортировано в v{{version}}",
     "archiveRenamedFrom": "Переименовано из {{name}}",
-    "archiveImportedSuccess": "Импортировано профилей: {{count}}"
+    "archiveImportedSuccess": "Импортировано профилей: {{count}}",
+    "archivePortableNote": "This archive restores metadata, proxy settings, browsing history, and best-effort cookies on this operating system."
   },
   "syncTooltips": {
     "syncing": "Синхронизация...",

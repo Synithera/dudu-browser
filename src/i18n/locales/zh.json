@@ -1469,7 +1469,8 @@
     "archivePreviewCount": "{{count}} 个配置文件可导入",
     "archiveVersion": "由 v{{version}} 导出",
     "archiveRenamedFrom": "从 {{name}} 重命名",
-    "archiveImportedSuccess": "已导入 {{count}} 个配置文件"
+    "archiveImportedSuccess": "已导入 {{count}} 个配置文件",
+    "archivePortableNote": "This archive restores metadata, proxy settings, browsing history, and best-effort cookies on this operating system."
   },
   "syncTooltips": {
     "syncing": "同步中...",

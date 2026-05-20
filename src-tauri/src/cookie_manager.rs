@@ -1212,6 +1212,60 @@ impl CookieManager {
     }
   }
 
+  /// Import cookies into a profile without checking whether the browser is
+  /// currently running. This is intended for archive restores where the
+  /// profile is created from scratch and the caller already controls the
+  /// lifecycle.
+  pub fn import_cookies_into_profile(
+    profile: &BrowserProfile,
+    profiles_dir: &Path,
+    content: &str,
+  ) -> Result<CookieImportResult, String> {
+    let (cookies, parse_errors) = Self::parse_cookies(content);
+
+    let db_path = Self::ensure_cookie_db_path(profile, profiles_dir)?;
+    let conn = Connection::open(&db_path)
+      .map_err(|e| format!("Failed to open cookie database for restore: {e}"))?;
+
+    match profile.browser.as_str() {
+      "camoufox" => {
+        conn
+          .execute("DELETE FROM moz_cookies", [])
+          .map_err(|e| format!("Failed to clear existing cookies: {e}"))?;
+      }
+      "wayfern" => {
+        conn
+          .execute("DELETE FROM cookies", [])
+          .map_err(|e| format!("Failed to clear existing cookies: {e}"))?;
+      }
+      _ => return Err(format!("Unsupported browser type: {}", profile.browser)),
+    }
+    drop(conn);
+
+    if cookies.is_empty() {
+      return Ok(CookieImportResult {
+        cookies_imported: 0,
+        cookies_replaced: 0,
+        errors: parse_errors,
+      });
+    }
+
+    let write_result = match profile.browser.as_str() {
+      "camoufox" => Self::write_firefox_cookies(&db_path, &cookies),
+      "wayfern" => Self::write_chrome_cookies(&db_path, &cookies),
+      _ => unreachable!(),
+    };
+
+    match write_result {
+      Ok((imported, replaced)) => Ok(CookieImportResult {
+        cookies_imported: imported,
+        cookies_replaced: replaced,
+        errors: parse_errors,
+      }),
+      Err(e) => Err(format!("Failed to write cookies: {e}")),
+    }
+  }
+
   /// Public API: Export cookies from a profile in the specified format
   pub fn export_cookies(profile_id: &str, format: &str) -> Result<String, String> {
     let result = Self::read_cookies(profile_id)?;

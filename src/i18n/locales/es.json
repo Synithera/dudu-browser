@@ -1469,7 +1469,8 @@
     "archivePreviewCount": "{{count}} perfil(es) listos para importar",
     "archiveVersion": "Exportado por v{{version}}",
     "archiveRenamedFrom": "Renombrado desde {{name}}",
-    "archiveImportedSuccess": "{{count}} perfil(es) importados"
+    "archiveImportedSuccess": "{{count}} perfil(es) importados",
+    "archivePortableNote": "This archive restores metadata, proxy settings, browsing history, and best-effort cookies on this operating system."
   },
   "syncTooltips": {
     "syncing": "Sincronizando...",

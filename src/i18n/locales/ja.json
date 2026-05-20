@@ -1469,7 +1469,8 @@
     "archivePreviewCount": "{{count}} 件のプロファイルをインポートできます",
     "archiveVersion": "v{{version}} でエクスポート",
     "archiveRenamedFrom": "{{name}} から名前を変更",
-    "archiveImportedSuccess": "{{count}} 件のプロファイルをインポートしました"
+    "archiveImportedSuccess": "{{count}} 件のプロファイルをインポートしました",
+    "archivePortableNote": "This archive restores metadata, proxy settings, browsing history, and best-effort cookies on this operating system."
   },
   "syncTooltips": {
     "syncing": "同期中...",

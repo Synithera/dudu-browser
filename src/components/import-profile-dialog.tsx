@@ -639,6 +639,12 @@ export function ImportProfileDialog({
                     {t("importProfile.archiveTitle")}
                   </h3>
 
+                  <Alert>
+                    <AlertDescription>
+                      {t("importProfile.archivePortableNote")}
+                    </AlertDescription>
+                  </Alert>
+
                   <div>
                     <Label htmlFor="archive-path" className="mb-2">
                       {t("importProfile.archivePath")}

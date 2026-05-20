@@ -2,6 +2,7 @@ use crate::api_client::is_browser_version_nightly;
 use crate::browser::{create_browser, BrowserType, ProxySettings};
 use crate::camoufox_manager::CamoufoxConfig;
 use crate::cloud_auth::CLOUD_AUTH;
+use crate::cookie_manager::CookieManager;
 use crate::downloaded_browsers_registry::DownloadedBrowsersRegistry;
 use crate::events;
 use crate::profile::types::{get_host_os, BrowserProfile, SyncMode};
@@ -655,6 +656,23 @@ impl ProfileManager {
             options,
           )?;
         }
+
+        if profile.browser == "wayfern" {
+          match CookieManager::export_cookies(&profile.id.to_string(), "json") {
+            Ok(cookies_json) => {
+              zip.start_file(format!("{profile_root_name}cookies.json"), options)?;
+              zip.write_all(cookies_json.as_bytes())?;
+            }
+            Err(e) => {
+              log::warn!(
+                "Failed to export cookies for profile {} (ID: {}): {}",
+                profile.name,
+                profile.id,
+                e
+              );
+            }
+          }
+        }
       }
 
       zip.finish()?;
@@ -787,8 +805,9 @@ impl ProfileManager {
       profile.name = import_name;
       profile.process_id = None;
       profile.last_launch = None;
-      if profile.host_os.is_none() {
-        profile.host_os = Some(get_host_os());
+      profile.host_os = Some(get_host_os());
+      if let Some(config) = profile.wayfern_config.as_mut() {
+        config.os = Some(get_host_os());
       }
       Self::clear_invalid_profile_references(
         &mut profile,
@@ -811,6 +830,17 @@ impl ProfileManager {
         } else if !profile.ephemeral {
           create_dir_all(&profile_data_dir)?;
         }
+
+        if profile.browser == "wayfern" {
+          let cookies_entry = format!("profiles/{}/cookies.json", exported_profile.id);
+          if let Some(cookies_json) =
+            Self::read_zip_text_entry_optional(&mut archive, &cookies_entry)?
+          {
+            CookieManager::import_cookies_into_profile(&profile, &profiles_dir, &cookies_json)
+              .map_err(|e| std::io::Error::other(format!("Failed to restore cookies: {e}")))?;
+          }
+        }
+
         self.save_profile(&profile)?;
         Ok(())
       })();
@@ -892,6 +922,23 @@ impl ProfileManager {
       .read_to_string(&mut contents)
       .map_err(|_| err_code("INVALID_IMPORT_ARCHIVE"))?;
     Ok(contents)
+  }
+
+  fn read_zip_text_entry_optional(
+    archive: &mut zip::ZipArchive<fs::File>,
+    name: &str,
+  ) -> Result<Option<String>, String> {
+    match archive.by_name(name) {
+      Ok(mut entry) => {
+        let mut contents = String::new();
+        entry
+          .read_to_string(&mut contents)
+          .map_err(|_| err_code("INVALID_IMPORT_ARCHIVE"))?;
+        Ok(Some(contents))
+      }
+      Err(zip::result::ZipError::FileNotFound) => Ok(None),
+      Err(_) => Err(err_code("INVALID_IMPORT_ARCHIVE")),
+    }
   }
 
   fn extract_profile_data_from_zip(
@@ -2521,6 +2568,7 @@ impl ProfileManager {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::cookie_manager::{CookieManager, UnifiedCookie};
 
   use std::io::Read;
   use std::sync::Mutex;
@@ -2633,6 +2681,88 @@ mod tests {
           .write_all(contents.as_bytes())
           .expect("profile data should write");
       }
+    }
+
+    zip.finish().expect("archive should finish");
+  }
+
+  fn write_profile_export_archive_with_entries(
+    path: &Path,
+    profiles: Vec<(BrowserProfile, Vec<(&'static str, &'static str)>)>,
+    extra_entries: Vec<(String, String)>,
+  ) {
+    let file = fs::File::create(path).expect("archive should be created");
+    let mut zip = zip::ZipWriter::new(file);
+    let options =
+      zip::write::FileOptions::<()>::default().compression_method(zip::CompressionMethod::Deflated);
+    let manifest_profiles = profiles
+      .iter()
+      .map(|(profile, files)| ExportedProfileManifest {
+        id: profile.id.to_string(),
+        name: profile.name.clone(),
+        browser: profile.browser.clone(),
+        version: profile.version.clone(),
+        has_profile_data: !files.is_empty(),
+        password_protected: profile.password_protected,
+        ephemeral: profile.ephemeral,
+      })
+      .collect();
+    let manifest = ExportProfilesManifest {
+      schema_version: 1,
+      exported_at: 1,
+      app_version: "test".to_string(),
+      profiles: manifest_profiles,
+    };
+
+    zip
+      .start_file("manifest.json", options)
+      .expect("manifest should start");
+    zip
+      .write_all(
+        serde_json::to_string_pretty(&manifest)
+          .expect("manifest should serialize")
+          .as_bytes(),
+      )
+      .expect("manifest should write");
+
+    for (profile, files) in profiles {
+      let root = format!("profiles/{}/", profile.id);
+      zip
+        .add_directory(&root, options)
+        .expect("profile root should write");
+      zip
+        .start_file(format!("{root}metadata.json"), options)
+        .expect("metadata should start");
+      zip
+        .write_all(
+          serde_json::to_string_pretty(&profile)
+            .expect("profile should serialize")
+            .as_bytes(),
+        )
+        .expect("metadata should write");
+
+      if !files.is_empty() {
+        zip
+          .add_directory(format!("{root}profile/"), options)
+          .expect("profile data dir should write");
+      }
+      for (file_name, contents) in files {
+        zip
+          .start_file(format!("{root}profile/{file_name}"), options)
+          .expect("profile data file should start");
+        zip
+          .write_all(contents.as_bytes())
+          .expect("profile data should write");
+      }
+    }
+
+    for (entry_name, contents) in extra_entries {
+      zip
+        .start_file(entry_name, options)
+        .expect("extra entry should start");
+      zip
+        .write_all(contents.as_bytes())
+        .expect("extra entry should write");
     }
 
     zip.finish().expect("archive should finish");
@@ -3049,6 +3179,73 @@ mod tests {
     )
     .expect("profile data should be copied");
     assert_eq!(imported_data, "profile data");
+  }
+
+  #[test]
+  fn test_import_profiles_restores_wayfern_history_and_cookies() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let mut exported = test_export_profile("Portable");
+    exported.browser = "wayfern".to_string();
+    exported.host_os = Some("windows".to_string());
+    let old_id = exported.id;
+
+    let cookie = UnifiedCookie {
+      name: "sid".to_string(),
+      value: "cookie-value".to_string(),
+      domain: ".example.com".to_string(),
+      path: "/".to_string(),
+      expires: 1_700_000_000,
+      is_secure: true,
+      is_http_only: true,
+      same_site: 1,
+      creation_time: 1_700_000_000,
+      last_accessed: 1_700_000_100,
+    };
+    let cookies_json = CookieManager::format_json_cookies(&[cookie]);
+    let archive_path = temp_dir.path().join("portable-wayfern.zip");
+    write_profile_export_archive_with_entries(
+      &archive_path,
+      vec![(
+        exported,
+        vec![
+          ("Default/History", "history data"),
+          ("Default/Preferences", "{}"),
+        ],
+      )],
+      vec![(format!("profiles/{old_id}/cookies.json"), cookies_json)],
+    );
+
+    let result = manager
+      .import_profiles(archive_path)
+      .expect("import should succeed");
+
+    assert_eq!(result.imported_count, 1);
+    let profiles = manager.list_profiles().expect("profiles should list");
+    let imported = profiles
+      .iter()
+      .find(|profile| profile.name == "Portable")
+      .expect("imported profile should exist");
+    assert_eq!(imported.host_os, Some(get_host_os()));
+    assert_eq!(
+      fs::read_to_string(
+        imported
+          .get_profile_data_path(&manager.get_profiles_dir())
+          .join("Default/History"),
+      )
+      .expect("history should be copied"),
+      "history data"
+    );
+
+    let cookies = CookieManager::read_cookies(&imported.id.to_string())
+      .expect("cookies should be readable after import");
+    let imported_cookie = cookies
+      .domains
+      .iter()
+      .flat_map(|d| d.cookies.iter())
+      .find(|cookie| cookie.name == "sid")
+      .expect("imported cookie should exist");
+    assert_eq!(imported_cookie.value, "cookie-value");
   }
 
   #[test]
