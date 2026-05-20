@@ -193,7 +193,7 @@ pub mod chrome_decrypt {
         decrypt_dpapi_blob(encrypted)?
       };
 
-      return strip_integrity_prefix(&decrypted, host_key);
+      strip_integrity_prefix(&decrypted, host_key)
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -213,7 +213,7 @@ pub mod chrome_decrypt {
         .decrypt_padded::<Pkcs7>(&mut buf)
         .ok()?;
 
-      return strip_integrity_prefix(decrypted, host_key);
+      strip_integrity_prefix(&decrypted, host_key)
     }
   }
 }
