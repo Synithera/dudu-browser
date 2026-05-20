@@ -13,7 +13,16 @@ use tauri::AppHandle;
 /// `encrypted_value` is empty, regardless of what other cookies store.
 pub mod chrome_decrypt {
   use aes::cipher::{block_padding::Pkcs7, BlockModeDecrypt, KeyIvInit};
+  #[cfg(target_os = "windows")]
+  use aes_gcm::{
+    aead::{Aead, KeyInit},
+    Aes256Gcm, Nonce,
+  };
+  #[cfg(target_os = "windows")]
+  use base64::{engine::general_purpose::STANDARD, Engine as _};
   use ring::pbkdf2;
+  #[cfg(target_os = "windows")]
+  use serde::Deserialize;
   use sha2::{Digest, Sha256};
   use std::num::NonZeroU32;
   use std::path::Path;
@@ -30,13 +39,15 @@ pub mod chrome_decrypt {
   #[cfg(not(target_os = "macos"))]
   const PBKDF2_ITERATIONS: u32 = 1;
 
-  const KEY_LEN: usize = 16; // AES-128
+  const LEGACY_KEY_LEN: usize = 16; // AES-128
+  #[cfg(target_os = "windows")]
+  const WINDOWS_KEY_LEN: usize = 32; // AES-256
   const SALT: &[u8] = b"saltysalt";
   const IV: [u8; 16] = [b' '; 16]; // 16 spaces
   const HOST_HASH_LEN: usize = 32; // SHA-256 output length
 
-  fn derive_key(password: &[u8]) -> [u8; KEY_LEN] {
-    let mut key = [0u8; KEY_LEN];
+  fn derive_key(password: &[u8]) -> [u8; LEGACY_KEY_LEN] {
+    let mut key = [0u8; LEGACY_KEY_LEN];
     // Using ring::pbkdf2 instead of the `pbkdf2` crate to avoid digest
     // version conflicts between sha1 0.11 (digest 0.11) and pbkdf2 0.12
     // (digest 0.10). ring's implementation is self-contained.
@@ -50,47 +61,7 @@ pub mod chrome_decrypt {
     key
   }
 
-  pub fn get_encryption_key(profile_data_path: &Path) -> Option<[u8; KEY_LEN]> {
-    let key_file = profile_data_path.join("os_crypt_key");
-    // Read as raw bytes and do NOT trim — Chromium's `ReadFileToString`
-    // passes the exact file contents to `Pbkdf2(file_contents)`. Any
-    // normalisation we do here would produce a different derived key.
-    let contents = std::fs::read(&key_file).ok()?;
-    if contents.is_empty() {
-      return None;
-    }
-    Some(derive_key(&contents))
-  }
-
-  /// Decrypt a Chrome encrypted cookie value.
-  ///
-  /// Chromium prefixes encrypted values with "v10" / "v11" and, since ~M100,
-  /// prepends `SHA-256(host_key)` to the plaintext before encryption as an
-  /// integrity check. After decryption we verify and strip those 32 bytes
-  /// when present. Passing `host_key` is required to do that verification —
-  /// without it we'd return 32 bytes of hash noise plus the actual value,
-  /// which is not valid UTF-8 and gets thrown away.
-  pub fn decrypt(encrypted: &[u8], host_key: &str, key: &[u8; KEY_LEN]) -> Option<String> {
-    if encrypted.len() < 3 {
-      return None;
-    }
-    let prefix = &encrypted[..3];
-    if prefix != b"v10" && prefix != b"v11" {
-      return None;
-    }
-    let ciphertext = &encrypted[3..];
-    if ciphertext.is_empty() {
-      return Some(String::new());
-    }
-
-    let mut buf = ciphertext.to_vec();
-    let decrypted = Aes128CbcDec::new(key.into(), &IV.into())
-      .decrypt_padded::<Pkcs7>(&mut buf)
-      .ok()?;
-
-    // Strip the SHA-256(host_key) integrity prefix if present. Older cookies
-    // (pre-M100) didn't have this prefix, so we fall back to the raw bytes
-    // when the first 32 bytes don't match the expected hash.
+  fn strip_integrity_prefix(decrypted: &[u8], host_key: &str) -> Option<String> {
     if decrypted.len() >= HOST_HASH_LEN {
       let expected: [u8; HOST_HASH_LEN] = Sha256::digest(host_key.as_bytes()).into();
       if decrypted[..HOST_HASH_LEN] == expected {
@@ -99,6 +70,151 @@ pub mod chrome_decrypt {
     }
 
     String::from_utf8(decrypted.to_vec()).ok()
+  }
+
+  #[cfg(not(target_os = "windows"))]
+  pub fn get_encryption_key(profile_data_path: &Path) -> Option<Vec<u8>> {
+    let key_file = profile_data_path.join("os_crypt_key");
+    // Read as raw bytes and do NOT trim — Chromium's `ReadFileToString`
+    // passes the exact file contents to `Pbkdf2(file_contents)`. Any
+    // normalisation we do here would produce a different derived key.
+    let contents = std::fs::read(&key_file).ok()?;
+    if contents.is_empty() {
+      return None;
+    }
+    Some(derive_key(&contents).to_vec())
+  }
+
+  #[cfg(target_os = "windows")]
+  #[derive(Debug, Deserialize)]
+  struct LocalState {
+    os_crypt: Option<LocalStateOsCrypt>,
+  }
+
+  #[cfg(target_os = "windows")]
+  #[derive(Debug, Deserialize)]
+  struct LocalStateOsCrypt {
+    encrypted_key: Option<String>,
+  }
+
+  #[cfg(target_os = "windows")]
+  fn decrypt_dpapi_blob(encrypted: &[u8]) -> Option<Vec<u8>> {
+    use windows::Win32::Foundation::{LocalFree, HLOCAL};
+    use windows::Win32::Security::Cryptography::{
+      CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, DATA_BLOB,
+    };
+
+    if encrypted.is_empty() {
+      return None;
+    }
+
+    let mut input = DATA_BLOB {
+      cbData: encrypted.len() as u32,
+      pbData: encrypted.as_ptr() as *mut u8,
+    };
+    let mut output = DATA_BLOB {
+      cbData: 0,
+      pbData: std::ptr::null_mut(),
+    };
+
+    let ok = unsafe {
+      CryptUnprotectData(
+        &mut input,
+        None,
+        None,
+        None,
+        None,
+        CRYPTPROTECT_UI_FORBIDDEN,
+        &mut output,
+      )
+      .as_bool()
+    };
+
+    if !ok {
+      return None;
+    }
+
+    let bytes =
+      unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize) }.to_vec();
+    unsafe {
+      let _ = LocalFree(Some(HLOCAL(output.pbData as *mut _)));
+    }
+    Some(bytes)
+  }
+
+  #[cfg(target_os = "windows")]
+  fn read_windows_local_state_key(profile_data_path: &Path) -> Option<Vec<u8>> {
+    let local_state_path = profile_data_path.join("Local State");
+    let content = std::fs::read_to_string(&local_state_path).ok()?;
+    let state: LocalState = serde_json::from_str(&content).ok()?;
+    let encrypted_key_b64 = state.os_crypt?.encrypted_key?;
+    let mut encrypted_key = STANDARD.decode(encrypted_key_b64).ok()?;
+    if encrypted_key.starts_with(b"DPAPI") {
+      encrypted_key.drain(..5);
+    }
+    decrypt_dpapi_blob(&encrypted_key)
+  }
+
+  #[cfg(target_os = "windows")]
+  pub fn get_encryption_key(profile_data_path: &Path) -> Option<Vec<u8>> {
+    read_windows_local_state_key(profile_data_path).or_else(|| {
+      let key_file = profile_data_path.join("os_crypt_key");
+      let contents = std::fs::read(&key_file).ok()?;
+      if contents.is_empty() {
+        return None;
+      }
+      Some(derive_key(&contents).to_vec())
+    })
+  }
+
+  /// Decrypt a Chrome encrypted cookie value.
+  ///
+  /// Chromium prefixes encrypted values with `v10` / `v11` and stores the
+  /// `SHA-256(host_key)` integrity prefix inside the plaintext before
+  /// encrypting it. After decryption we verify and strip those 32 bytes when
+  /// present. Passing `host_key` is required to do that verification.
+  pub fn decrypt(encrypted: &[u8], host_key: &str, key: &[u8]) -> Option<String> {
+    if encrypted.len() < 3 {
+      return None;
+    }
+    #[cfg(target_os = "windows")]
+    {
+      if key.len() != WINDOWS_KEY_LEN {
+        return None;
+      }
+      let decrypted = if encrypted.starts_with(b"v10") || encrypted.starts_with(b"v11") {
+        if encrypted.len() < 3 + 12 {
+          return None;
+        }
+        let key = Aes256Gcm::new_from_slice(key).ok()?;
+        let nonce = Nonce::from_slice(&encrypted[3..15]);
+        key.decrypt(nonce, &encrypted[15..]).ok()?
+      } else {
+        decrypt_dpapi_blob(encrypted)?
+      };
+
+      return strip_integrity_prefix(&decrypted, host_key);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+      let prefix = &encrypted[..3];
+      if prefix != b"v10" && prefix != b"v11" {
+        return None;
+      }
+      let ciphertext = &encrypted[3..];
+      if ciphertext.is_empty() {
+        return Some(String::new());
+      }
+
+      let key: [u8; LEGACY_KEY_LEN] = key.try_into().ok()?;
+      let mut buf = ciphertext.to_vec();
+      let decrypted = Aes128CbcDec::new((&key).into(), &IV.into())
+        .decrypt_padded::<Pkcs7>(&mut buf)
+        .ok()?;
+
+      return strip_integrity_prefix(decrypted, host_key);
+    }
   }
 }
 
@@ -190,7 +306,7 @@ impl CookieManager {
   /// Windows epoch offset: seconds between 1601-01-01 and 1970-01-01
   const WINDOWS_EPOCH_DIFF: i64 = 11644473600;
 
-  fn get_chrome_encryption_key(profile: &BrowserProfile, profiles_dir: &Path) -> Option<[u8; 16]> {
+  fn get_chrome_encryption_key(profile: &BrowserProfile, profiles_dir: &Path) -> Option<Vec<u8>> {
     let profile_data_path = profile.get_profile_data_path(profiles_dir);
     chrome_decrypt::get_encryption_key(&profile_data_path)
   }
@@ -405,7 +521,7 @@ impl CookieManager {
   /// Handles encrypted cookies by decrypting encrypted_value using the profile's encryption key.
   fn read_chrome_cookies(
     db_path: &Path,
-    encryption_key: Option<&[u8; 16]>,
+    encryption_key: Option<&[u8]>,
   ) -> Result<Vec<UnifiedCookie>, String> {
     let conn = Connection::open(db_path).map_err(|e| format!("Failed to open database: {e}"))?;
 
@@ -677,7 +793,7 @@ impl CookieManager {
       "camoufox" => Self::read_firefox_cookies(&db_path)?,
       "wayfern" => {
         let key = Self::get_chrome_encryption_key(profile, &profiles_dir);
-        Self::read_chrome_cookies(&db_path, key.as_ref())?
+        Self::read_chrome_cookies(&db_path, key.as_deref())?
       }
       _ => return Err(format!("Unsupported browser type: {}", profile.browser)),
     };
@@ -862,7 +978,7 @@ impl CookieManager {
       "camoufox" => Self::read_firefox_cookies(&source_db_path)?,
       "wayfern" => {
         let key = Self::get_chrome_encryption_key(source, &profiles_dir);
-        Self::read_chrome_cookies(&source_db_path, key.as_ref())?
+        Self::read_chrome_cookies(&source_db_path, key.as_deref())?
       }
       _ => return Err(format!("Unsupported browser type: {}", source.browser)),
     };
