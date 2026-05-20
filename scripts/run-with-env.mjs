@@ -44,7 +44,10 @@ if (!cmd) {
   process.exit(2);
 }
 
-const child = spawn(cmd, args, { stdio: "inherit", shell: false });
+const child = spawn(cmd, args, {
+  stdio: "inherit",
+  shell: process.platform === "win32",
+});
 child.on("error", (err) => {
   console.error(`Failed to spawn ${cmd}:`, err.message);
   process.exit(1);
