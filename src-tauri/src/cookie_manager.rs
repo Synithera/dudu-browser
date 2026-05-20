@@ -99,13 +99,22 @@ pub mod chrome_decrypt {
   #[cfg(not(target_os = "windows"))]
   pub fn get_encryption_key(profile_data_path: &Path) -> Option<Vec<u8>> {
     let key_file = profile_data_path.join("os_crypt_key");
+    log::info!(
+      "Cookie decrypt: reading legacy key from {}",
+      key_file.display()
+    );
     // Read as raw bytes and do NOT trim — Chromium's `ReadFileToString`
     // passes the exact file contents to `Pbkdf2(file_contents)`. Any
     // normalisation we do here would produce a different derived key.
     let contents = std::fs::read(&key_file).ok()?;
     if contents.is_empty() {
+      log::warn!("Cookie decrypt: legacy key file is empty");
       return None;
     }
+    log::info!(
+      "Cookie decrypt: legacy key file loaded ({} bytes)",
+      contents.len()
+    );
     Some(derive_key(&contents).to_vec())
   }
 
@@ -169,6 +178,10 @@ pub mod chrome_decrypt {
   #[cfg(target_os = "windows")]
   fn read_windows_local_state_key(profile_data_path: &Path) -> Option<Vec<u8>> {
     let local_state_path = profile_data_path.join("Local State");
+    log::info!(
+      "Cookie decrypt: reading Windows Local State key from {}",
+      local_state_path.display()
+    );
     let content = std::fs::read_to_string(&local_state_path).ok()?;
     let state: LocalState = serde_json::from_str(&content).ok()?;
     let encrypted_key_b64 = state.os_crypt?.encrypted_key?;
@@ -176,19 +189,48 @@ pub mod chrome_decrypt {
     if encrypted_key.starts_with(b"DPAPI") {
       encrypted_key.drain(..5);
     }
+    log::info!(
+      "Cookie decrypt: Windows encrypted key loaded ({} bytes after DPAPI prefix strip)",
+      encrypted_key.len()
+    );
     decrypt_dpapi_blob(&encrypted_key)
   }
 
   #[cfg(target_os = "windows")]
   pub fn get_encryption_key(profile_data_path: &Path) -> Option<Vec<u8>> {
-    read_windows_local_state_key(profile_data_path).or_else(|| {
+    if let Some(key) = read_windows_local_state_key(profile_data_path) {
+      log::info!(
+        "Cookie decrypt: using Windows Local State key ({} bytes)",
+        key.len()
+      );
+      return Some(key);
+    }
+
+    log::warn!(
+      "Cookie decrypt: falling back to legacy os_crypt_key at {}",
+      profile_data_path.join("os_crypt_key").display()
+    );
+    let fallback = (|| {
       let key_file = profile_data_path.join("os_crypt_key");
       let contents = std::fs::read(&key_file).ok()?;
       if contents.is_empty() {
+        log::warn!("Cookie decrypt: legacy key file is empty");
         return None;
       }
+      log::info!(
+        "Cookie decrypt: legacy key file loaded ({} bytes)",
+        contents.len()
+      );
       Some(derive_key(&contents).to_vec())
-    })
+    })();
+
+    if let Some(ref key) = fallback {
+      log::info!(
+        "Cookie decrypt: using legacy derived key ({} bytes)",
+        key.len()
+      );
+    }
+    fallback
   }
 
   /// Decrypt a Chrome encrypted cookie value.
@@ -203,29 +245,63 @@ pub mod chrome_decrypt {
     }
     #[cfg(target_os = "windows")]
     {
+      log::debug!(
+        "Cookie decrypt: Windows attempt host={} encrypted={} key={}",
+        host_key,
+        encrypted.len(),
+        key.len()
+      );
       if key.len() == LEGACY_KEY_LEN {
         return decrypt_legacy_cookie(encrypted, host_key, key);
       }
       if key.len() != WINDOWS_KEY_LEN {
+        log::warn!(
+          "Cookie decrypt: unsupported Windows key length {} for host {}",
+          key.len(),
+          host_key
+        );
         return None;
       }
 
       let decrypted = if encrypted.starts_with(b"v10") || encrypted.starts_with(b"v11") {
         if encrypted.len() < 3 + 12 {
+          log::warn!(
+            "Cookie decrypt: encrypted cookie too short for AES-GCM nonce host={} len={}",
+            host_key,
+            encrypted.len()
+          );
           return None;
         }
         let key = Aes256Gcm::new_from_slice(key).ok()?;
         let nonce = Nonce::from_slice(&encrypted[3..15]);
         key.decrypt(nonce, &encrypted[15..]).ok()?
       } else {
+        log::debug!(
+          "Cookie decrypt: falling back to DPAPI blob for host {}",
+          host_key
+        );
         decrypt_dpapi_blob(encrypted)?
       };
 
-      strip_integrity_prefix(&decrypted, host_key)
+      let result = strip_integrity_prefix(&decrypted, host_key);
+      if result.is_none() {
+        log::warn!(
+          "Cookie decrypt: integrity strip failed host={} decrypted={}",
+          host_key,
+          decrypted.len()
+        );
+      }
+      result
     }
 
     #[cfg(not(target_os = "windows"))]
     {
+      log::debug!(
+        "Cookie decrypt: legacy attempt host={} encrypted={} key={}",
+        host_key,
+        encrypted.len(),
+        key.len()
+      );
       decrypt_legacy_cookie(encrypted, host_key, key)
     }
   }
@@ -533,10 +609,53 @@ impl CookieManager {
   /// Read cookies from a Chrome/Wayfern profile.
   /// Handles encrypted cookies by decrypting encrypted_value using the profile's encryption key.
   fn read_chrome_cookies(
+    profile_id: &str,
     db_path: &Path,
     encryption_key: Option<&[u8]>,
   ) -> Result<Vec<UnifiedCookie>, String> {
+    log::info!(
+      "Cookie export: reading Wayfern cookies for profile {} from {}",
+      profile_id,
+      db_path.display()
+    );
+    match encryption_key {
+      Some(key) => log::info!(
+        "Cookie export: encryption key available for profile {} ({} bytes)",
+        profile_id,
+        key.len()
+      ),
+      None => log::warn!(
+        "Cookie export: no encryption key available for profile {}",
+        profile_id
+      ),
+    }
+
     let conn = Connection::open(db_path).map_err(|e| format!("Failed to open database: {e}"))?;
+
+    let total_rows: i64 = conn
+      .query_row("SELECT COUNT(*) FROM cookies", [], |row| row.get(0))
+      .unwrap_or(0);
+    let encrypted_rows: i64 = conn
+      .query_row(
+        "SELECT COUNT(*) FROM cookies WHERE length(encrypted_value) > 0",
+        [],
+        |row| row.get(0),
+      )
+      .unwrap_or(0);
+    let plaintext_rows: i64 = conn
+      .query_row(
+        "SELECT COUNT(*) FROM cookies WHERE length(value) > 0",
+        [],
+        |row| row.get(0),
+      )
+      .unwrap_or(0);
+    log::info!(
+      "Cookie export: DB stats for profile {} total={} plaintext={} encrypted={}",
+      profile_id,
+      total_rows,
+      plaintext_rows,
+      encrypted_rows
+    );
 
     let mut stmt = conn
       .prepare(
@@ -564,12 +683,52 @@ impl CookieManager {
         // Decryption needs the host_key (domain) to verify and strip the
         // SHA-256 integrity prefix Chromium prepends before encryption.
         let value = if !plaintext_value.is_empty() {
+          log::debug!(
+            "Cookie export: using plaintext value name={} host={} len={}",
+            name,
+            domain,
+            plaintext_value.len()
+          );
           plaintext_value
         } else if !encrypted_value.is_empty() {
-          encryption_key
-            .and_then(|key| chrome_decrypt::decrypt(&encrypted_value, &domain, key))
-            .unwrap_or_default()
+          match encryption_key {
+            Some(key) => match chrome_decrypt::decrypt(&encrypted_value, &domain, key) {
+              Some(value) => {
+                log::debug!(
+                  "Cookie export: decrypted cookie name={} host={} encrypted={} value_len={}",
+                  name,
+                  domain,
+                  encrypted_value.len(),
+                  value.len()
+                );
+                value
+              }
+              None => {
+                log::warn!(
+                  "Cookie export: decryption failed name={} host={} encrypted={} bytes",
+                  name,
+                  domain,
+                  encrypted_value.len()
+                );
+                String::new()
+              }
+            },
+            None => {
+              log::warn!(
+                "Cookie export: missing encryption key for encrypted cookie name={} host={} bytes={}",
+                name,
+                domain,
+                encrypted_value.len()
+              );
+              String::new()
+            }
+          }
         } else {
+          log::debug!(
+            "Cookie export: empty cookie value name={} host={}",
+            name,
+            domain
+          );
           String::new()
         };
 
@@ -801,12 +960,18 @@ impl CookieManager {
       .ok_or_else(|| format!("Profile not found: {profile_id}"))?;
 
     let db_path = Self::get_cookie_db_path(profile, &profiles_dir)?;
+    log::info!(
+      "Cookie export: profile {} ({}) db path {}",
+      profile_id,
+      profile.browser,
+      db_path.display()
+    );
 
     let cookies = match profile.browser.as_str() {
       "camoufox" => Self::read_firefox_cookies(&db_path)?,
       "wayfern" => {
         let key = Self::get_chrome_encryption_key(profile, &profiles_dir);
-        Self::read_chrome_cookies(&db_path, key.as_deref())?
+        Self::read_chrome_cookies(profile_id, &db_path, key.as_deref())?
       }
       _ => return Err(format!("Unsupported browser type: {}", profile.browser)),
     };
@@ -832,6 +997,12 @@ impl CookieManager {
     domains.sort_by(|a, b| a.domain.cmp(&b.domain));
 
     let total_count = domains.iter().map(|d| d.cookie_count).sum();
+    log::info!(
+      "Cookie export: profile {} read complete domains={} cookies={}",
+      profile_id,
+      domains.len(),
+      total_count
+    );
 
     Ok(CookieReadResult {
       profile_id: profile_id.to_string(),
@@ -1400,10 +1571,37 @@ impl CookieManager {
     let result = Self::read_cookies(profile_id)?;
     let all_cookies: Vec<UnifiedCookie> =
       result.domains.into_iter().flat_map(|d| d.cookies).collect();
+    let empty_values = all_cookies
+      .iter()
+      .filter(|cookie| cookie.value.is_empty())
+      .count();
+    log::info!(
+      "Cookie export: profile {} format={} total_cookies={} empty_values={}",
+      profile_id,
+      format,
+      all_cookies.len(),
+      empty_values
+    );
 
     match format {
-      "json" => Ok(Self::format_json_cookies(&all_cookies)),
-      "netscape" => Ok(Self::format_netscape_cookies(&all_cookies)),
+      "json" => {
+        let output = Self::format_json_cookies(&all_cookies);
+        log::info!(
+          "Cookie export: JSON output size for profile {} is {} bytes",
+          profile_id,
+          output.len()
+        );
+        Ok(output)
+      }
+      "netscape" => {
+        let output = Self::format_netscape_cookies(&all_cookies);
+        log::info!(
+          "Cookie export: Netscape output size for profile {} is {} bytes",
+          profile_id,
+          output.len()
+        );
+        Ok(output)
+      }
       _ => Err(format!("Unsupported export format: {format}")),
     }
   }
