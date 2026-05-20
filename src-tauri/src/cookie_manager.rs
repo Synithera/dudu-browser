@@ -12,7 +12,7 @@ use tauri::AppHandle;
 /// so no encryption path is needed here — Chromium reads plaintext when
 /// `encrypted_value` is empty, regardless of what other cookies store.
 pub mod chrome_decrypt {
-  use aes::cipher::{block_padding::Pkcs7, BlockModeDecrypt, KeyIvInit};
+  use aes::cipher::{block_padding::Pkcs7, KeyIvInit};
   #[cfg(target_os = "windows")]
   use aes_gcm::{
     aead::{Aead, KeyInit},
@@ -101,18 +101,18 @@ pub mod chrome_decrypt {
   fn decrypt_dpapi_blob(encrypted: &[u8]) -> Option<Vec<u8>> {
     use windows::Win32::Foundation::{LocalFree, HLOCAL};
     use windows::Win32::Security::Cryptography::{
-      CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, DATA_BLOB,
+      CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     };
 
     if encrypted.is_empty() {
       return None;
     }
 
-    let mut input = DATA_BLOB {
+    let mut input = CRYPT_INTEGER_BLOB {
       cbData: encrypted.len() as u32,
       pbData: encrypted.as_ptr() as *mut u8,
     };
-    let mut output = DATA_BLOB {
+    let mut output = CRYPT_INTEGER_BLOB {
       cbData: 0,
       pbData: std::ptr::null_mut(),
     };
@@ -127,7 +127,7 @@ pub mod chrome_decrypt {
         CRYPTPROTECT_UI_FORBIDDEN,
         &mut output,
       )
-      .as_bool()
+      .is_ok()
     };
 
     if !ok {
