@@ -69,6 +69,10 @@ struct ExportedProfileManifest {
   ephemeral: bool,
 }
 
+fn profile_supports_cookie_archive(browser: &str) -> bool {
+  matches!(browser, "camoufox" | "wayfern")
+}
+
 fn err_code(code: &'static str) -> String {
   serde_json::json!({ "code": code }).to_string()
 }
@@ -657,7 +661,7 @@ impl ProfileManager {
           )?;
         }
 
-        if profile.browser == "wayfern" {
+        if profile_supports_cookie_archive(&profile.browser) {
           match CookieManager::export_cookies(&profile.id.to_string(), "json") {
             Ok(cookies_json) => {
               zip.start_file(format!("{profile_root_name}cookies.json"), options)?;
@@ -831,7 +835,7 @@ impl ProfileManager {
           create_dir_all(&profile_data_dir)?;
         }
 
-        if profile.browser == "wayfern" {
+        if profile_supports_cookie_archive(&profile.browser) {
           let cookies_entry = format!("profiles/{}/cookies.json", exported_profile.id);
           if let Some(cookies_json) =
             Self::read_zip_text_entry_optional(&mut archive, &cookies_entry)?
@@ -3014,6 +3018,25 @@ mod tests {
     let data_dir = profile.get_profile_data_path(&manager.get_profiles_dir());
     fs::create_dir_all(data_dir.join("nested")).expect("profile data dir should be created");
     fs::write(data_dir.join("nested/file.txt"), "profile data").expect("profile file should write");
+    let cookie = UnifiedCookie {
+      name: "sid".to_string(),
+      value: "cookie-value".to_string(),
+      domain: ".example.com".to_string(),
+      path: "/".to_string(),
+      expires: 1_700_000_000,
+      is_secure: true,
+      is_http_only: true,
+      same_site: 1,
+      creation_time: 1_700_000_000,
+      last_accessed: 1_700_000_100,
+    };
+    let cookies_json = CookieManager::format_json_cookies(&[cookie]);
+    CookieManager::import_cookies_into_profile(
+      &profile,
+      &manager.get_profiles_dir(),
+      &cookies_json,
+    )
+    .expect("cookie import should seed the profile");
 
     let destination = temp_dir.path().join("profiles.zip");
     let result = manager
@@ -3033,6 +3056,13 @@ mod tests {
       &format!("profiles/{}/profile/nested/file.txt", profile.id),
     );
     assert_eq!(exported_data, "profile data");
+
+    let exported_cookies = read_zip_entry(
+      &destination,
+      &format!("profiles/{}/cookies.json", profile.id),
+    );
+    assert!(exported_cookies.contains("\"sid\""));
+    assert!(exported_cookies.contains("cookie-value"));
   }
 
   #[test]
@@ -3236,6 +3266,57 @@ mod tests {
       .expect("history should be copied"),
       "history data"
     );
+
+    let cookies = CookieManager::read_cookies(&imported.id.to_string())
+      .expect("cookies should be readable after import");
+    let imported_cookie = cookies
+      .domains
+      .iter()
+      .flat_map(|d| d.cookies.iter())
+      .find(|cookie| cookie.name == "sid")
+      .expect("imported cookie should exist");
+    assert_eq!(imported_cookie.value, "cookie-value");
+  }
+
+  #[test]
+  fn test_import_profiles_restores_camoufox_cookies() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let mut exported = test_export_profile("Portable Camoufox");
+    exported.browser = "camoufox".to_string();
+    exported.host_os = Some("windows".to_string());
+    let old_id = exported.id;
+
+    let cookie = UnifiedCookie {
+      name: "sid".to_string(),
+      value: "cookie-value".to_string(),
+      domain: ".example.com".to_string(),
+      path: "/".to_string(),
+      expires: 1_700_000_000,
+      is_secure: true,
+      is_http_only: true,
+      same_site: 1,
+      creation_time: 1_700_000_000,
+      last_accessed: 1_700_000_100,
+    };
+    let cookies_json = CookieManager::format_json_cookies(&[cookie]);
+    let archive_path = temp_dir.path().join("portable-camoufox.zip");
+    write_profile_export_archive_with_entries(
+      &archive_path,
+      vec![(exported, vec![])],
+      vec![(format!("profiles/{old_id}/cookies.json"), cookies_json)],
+    );
+
+    let result = manager
+      .import_profiles(archive_path)
+      .expect("import should succeed");
+
+    assert_eq!(result.imported_count, 1);
+    let profiles = manager.list_profiles().expect("profiles should list");
+    let imported = profiles
+      .iter()
+      .find(|profile| profile.name == "Portable Camoufox")
+      .expect("imported profile should exist");
 
     let cookies = CookieManager::read_cookies(&imported.id.to_string())
       .expect("cookies should be readable after import");
