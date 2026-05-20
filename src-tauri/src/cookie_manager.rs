@@ -197,6 +197,37 @@ pub mod chrome_decrypt {
   }
 
   #[cfg(target_os = "windows")]
+  fn read_windows_os_crypt_key(profile_data_path: &Path) -> Option<Vec<u8>> {
+    let key_file = profile_data_path.join("os_crypt_key");
+    log::info!(
+      "Cookie decrypt: reading Windows os_crypt_key fallback from {}",
+      key_file.display()
+    );
+    let contents = std::fs::read_to_string(&key_file).ok()?;
+    let contents = contents.trim();
+    if contents.is_empty() {
+      log::warn!("Cookie decrypt: Windows os_crypt_key file is empty");
+      return None;
+    }
+
+    let decoded = STANDARD.decode(contents).ok()?;
+    if decoded.len() != WINDOWS_KEY_LEN {
+      log::warn!(
+        "Cookie decrypt: Windows os_crypt_key decoded to {} bytes, expected {}",
+        decoded.len(),
+        WINDOWS_KEY_LEN
+      );
+      return None;
+    }
+
+    log::info!(
+      "Cookie decrypt: Windows os_crypt_key decoded successfully ({} bytes)",
+      decoded.len()
+    );
+    Some(decoded)
+  }
+
+  #[cfg(target_os = "windows")]
   pub fn get_encryption_key(profile_data_path: &Path) -> Option<Vec<u8>> {
     match read_windows_local_state_key(profile_data_path) {
       Some(key) => {
@@ -207,9 +238,18 @@ pub mod chrome_decrypt {
         Some(key)
       }
       None => {
+        if let Some(key) = read_windows_os_crypt_key(profile_data_path) {
+          log::info!(
+            "Cookie decrypt: using Windows os_crypt_key fallback ({} bytes)",
+            key.len()
+          );
+          return Some(key);
+        }
+
         log::warn!(
-          "Cookie decrypt: Windows Local State key not available at {}",
-          profile_data_path.join("Local State").display()
+          "Cookie decrypt: no Windows encryption key available at {} or {}",
+          profile_data_path.join("Local State").display(),
+          profile_data_path.join("os_crypt_key").display()
         );
         None
       }
