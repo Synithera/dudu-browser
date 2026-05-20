@@ -662,10 +662,17 @@ impl ProfileManager {
         }
 
         if profile_supports_cookie_archive(&profile.browser) {
-          match CookieManager::export_cookies(&profile.id.to_string(), "json") {
-            Ok(cookies_json) => {
+          match CookieManager::export_cookies_for_archive(profile, &profiles_dir) {
+            Ok(Some(cookies_json)) => {
               zip.start_file(format!("{profile_root_name}cookies.json"), options)?;
               zip.write_all(cookies_json.as_bytes())?;
+            }
+            Ok(None) => {
+              log::warn!(
+                "Skipped normalized cookies.json for profile {} (ID: {}) because not all cookies could be decrypted",
+                profile.name,
+                profile.id
+              );
             }
             Err(e) => {
               log::warn!(
@@ -2574,6 +2581,7 @@ mod tests {
   use super::*;
   use crate::cookie_manager::{CookieManager, UnifiedCookie};
 
+  use rusqlite::{params, Connection};
   use std::io::Read;
   use std::sync::Mutex;
   use tempfile::TempDir;
@@ -2616,6 +2624,12 @@ mod tests {
       .read_to_string(&mut contents)
       .expect("entry should be utf8 text");
     contents
+  }
+
+  fn zip_entry_exists(path: &Path, name: &str) -> bool {
+    let file = fs::File::open(path).expect("zip should open");
+    let mut archive = ZipArchive::new(file).expect("zip should be readable");
+    archive.by_name(name).is_ok()
   }
 
   fn write_profile_export_archive(
@@ -3063,6 +3077,80 @@ mod tests {
     );
     assert!(exported_cookies.contains("\"sid\""));
     assert!(exported_cookies.contains("cookie-value"));
+  }
+
+  #[test]
+  fn test_export_profiles_skips_cookies_json_when_wayfern_decryption_incomplete() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let profile = BrowserProfile {
+      id: uuid::Uuid::new_v4(),
+      name: "Encrypted Wayfern".to_string(),
+      browser: "wayfern".to_string(),
+      version: "1.0.0".to_string(),
+      release_type: "stable".to_string(),
+      host_os: Some(get_host_os()),
+      ..BrowserProfile::default()
+    };
+    manager.save_profile(&profile).expect("profile should save");
+
+    let cookie = UnifiedCookie {
+      name: "sid".to_string(),
+      value: "cookie-value".to_string(),
+      domain: ".example.com".to_string(),
+      path: "/".to_string(),
+      expires: 1_700_000_000,
+      is_secure: true,
+      is_http_only: true,
+      same_site: 1,
+      creation_time: 1_700_000_000,
+      last_accessed: 1_700_000_100,
+    };
+    let cookies_json = CookieManager::format_json_cookies(&[cookie]);
+    CookieManager::import_cookies_into_profile(
+      &profile,
+      &manager.get_profiles_dir(),
+      &cookies_json,
+    )
+    .expect("cookie import should seed the profile");
+
+    let data_dir = profile.get_profile_data_path(&manager.get_profiles_dir());
+    let network_cookie_db = data_dir.join("Default").join("Network").join("Cookies");
+    let cookie_db = if network_cookie_db.exists() {
+      network_cookie_db
+    } else {
+      data_dir.join("Default").join("Cookies")
+    };
+    let conn = Connection::open(&cookie_db).expect("cookie db should open");
+    conn
+      .execute(
+        "UPDATE cookies SET value = '', encrypted_value = ?1 WHERE name = 'sid'",
+        params![b"v10not-decryptable".as_slice()],
+      )
+      .expect("cookie should be marked encrypted");
+
+    let destination = temp_dir.path().join("profiles-incomplete-cookies.zip");
+    manager
+      .export_profiles(vec![profile.id.to_string()], destination.clone())
+      .expect("export should still succeed");
+
+    assert!(
+      zip_entry_exists(
+        &destination,
+        &format!("profiles/{}/profile/Default/Cookies", profile.id),
+      ) || zip_entry_exists(
+        &destination,
+        &format!("profiles/{}/profile/Default/Network/Cookies", profile.id),
+      ),
+      "raw cookie DB must remain in the profile archive"
+    );
+    assert!(
+      !zip_entry_exists(
+        &destination,
+        &format!("profiles/{}/cookies.json", profile.id),
+      ),
+      "normalized cookies.json must be omitted when encrypted cookies cannot be decrypted"
+    );
   }
 
   #[test]

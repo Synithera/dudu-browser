@@ -256,13 +256,21 @@ pub mod chrome_decrypt {
     }
   }
 
+  fn has_version_prefix(encrypted: &[u8]) -> bool {
+    encrypted.starts_with(b"v10") || encrypted.starts_with(b"v11")
+  }
+
   /// Decrypt a Chrome encrypted cookie value.
   ///
   /// Chromium prefixes encrypted values with `v10` / `v11` and stores the
   /// `SHA-256(host_key)` integrity prefix inside the plaintext before
   /// encrypting it. After decryption we verify and strip those 32 bytes when
   /// present. Passing `host_key` is required to do that verification.
-  pub fn decrypt(encrypted: &[u8], host_key: &str, key: &[u8]) -> Option<String> {
+  pub fn decrypt_with_optional_key(
+    encrypted: &[u8],
+    host_key: &str,
+    key: Option<&[u8]>,
+  ) -> Option<String> {
     if encrypted.len() < 3 {
       return None;
     }
@@ -272,18 +280,28 @@ pub mod chrome_decrypt {
         "Cookie decrypt: Windows attempt host={} encrypted={} key={}",
         host_key,
         encrypted.len(),
-        key.len()
+        key.map(|key| key.len()).unwrap_or(0)
       );
-      if key.len() != WINDOWS_KEY_LEN {
-        log::warn!(
-          "Cookie decrypt: unsupported Windows key length {} for host {}",
-          key.len(),
-          host_key
-        );
-        return None;
-      }
 
-      let decrypted = if encrypted.starts_with(b"v10") || encrypted.starts_with(b"v11") {
+      let decrypted = if has_version_prefix(encrypted) {
+        let key = match key {
+          Some(key) if key.len() == WINDOWS_KEY_LEN => key,
+          Some(key) => {
+            log::warn!(
+              "Cookie decrypt: unsupported Windows key length {} for host {}",
+              key.len(),
+              host_key
+            );
+            return None;
+          }
+          None => {
+            log::warn!(
+              "Cookie decrypt: missing Windows AES-GCM key for host {}",
+              host_key
+            );
+            return None;
+          }
+        };
         if encrypted.len() < 3 + 12 {
           log::warn!(
             "Cookie decrypt: encrypted cookie too short for AES-GCM nonce host={} len={}",
@@ -297,7 +315,7 @@ pub mod chrome_decrypt {
         key.decrypt(nonce, &encrypted[15..]).ok()?
       } else {
         log::debug!(
-          "Cookie decrypt: falling back to DPAPI blob for host {}",
+          "Cookie decrypt: falling back to direct DPAPI blob for host {}",
           host_key
         );
         decrypt_dpapi_blob(encrypted)?
@@ -320,10 +338,14 @@ pub mod chrome_decrypt {
         "Cookie decrypt: legacy attempt host={} encrypted={} key={}",
         host_key,
         encrypted.len(),
-        key.len()
+        key.map(|key| key.len()).unwrap_or(0)
       );
-      decrypt_legacy_cookie(encrypted, host_key, key)
+      decrypt_legacy_cookie(encrypted, host_key, key?)
     }
+  }
+
+  pub fn decrypt(encrypted: &[u8], host_key: &str, key: &[u8]) -> Option<String> {
+    decrypt_with_optional_key(encrypted, host_key, Some(key))
   }
 }
 
@@ -410,6 +432,19 @@ pub struct CookieImportResult {
 }
 
 pub struct CookieManager;
+
+#[derive(Debug, Default)]
+struct ChromeCookieReadStats {
+  encrypted_rows: usize,
+  decrypted_rows: usize,
+  failed_decryptions: usize,
+}
+
+#[derive(Debug)]
+struct ChromeCookieReadOutcome {
+  cookies: Vec<UnifiedCookie>,
+  stats: ChromeCookieReadStats,
+}
 
 impl CookieManager {
   /// Windows epoch offset: seconds between 1601-01-01 and 1970-01-01
@@ -633,6 +668,15 @@ impl CookieManager {
     db_path: &Path,
     encryption_key: Option<&[u8]>,
   ) -> Result<Vec<UnifiedCookie>, String> {
+    Self::read_chrome_cookies_with_stats(profile_id, db_path, encryption_key)
+      .map(|outcome| outcome.cookies)
+  }
+
+  fn read_chrome_cookies_with_stats(
+    profile_id: &str,
+    db_path: &Path,
+    encryption_key: Option<&[u8]>,
+  ) -> Result<ChromeCookieReadOutcome, String> {
     log::info!(
       "Cookie export: reading Wayfern cookies for profile {} from {}",
       profile_id,
@@ -685,91 +729,120 @@ impl CookieManager {
       )
       .map_err(|e| format!("Failed to prepare statement: {e}"))?;
 
-    let cookies = stmt
-      .query_map([], |row| {
-        let name: String = row.get(0)?;
-        let plaintext_value: String = row.get(1)?;
-        let domain: String = row.get(2)?;
-        let path: String = row.get(3)?;
-        let expires_utc: i64 = row.get(4)?;
-        let is_secure: i32 = row.get(5)?;
-        let is_httponly: i32 = row.get(6)?;
-        let samesite: i32 = row.get(7)?;
-        let creation_utc: i64 = row.get(8)?;
-        let last_access_utc: i64 = row.get(9)?;
-        let encrypted_value: Vec<u8> = row.get(10)?;
+    let mut rows = stmt
+      .query([])
+      .map_err(|e| format!("Failed to query cookies: {e}"))?;
+    let mut cookies = Vec::new();
+    let mut stats = ChromeCookieReadStats::default();
 
-        // Use plaintext value if available, otherwise decrypt encrypted_value.
-        // Decryption needs the host_key (domain) to verify and strip the
-        // SHA-256 integrity prefix Chromium prepends before encryption.
-        let value = if !plaintext_value.is_empty() {
-          log::debug!(
-            "Cookie export: using plaintext value name={} host={} len={}",
-            name,
-            domain,
-            plaintext_value.len()
-          );
-          plaintext_value
-        } else if !encrypted_value.is_empty() {
-          match encryption_key {
-            Some(key) => match chrome_decrypt::decrypt(&encrypted_value, &domain, key) {
-              Some(value) => {
-                log::debug!(
-                  "Cookie export: decrypted cookie name={} host={} encrypted={} value_len={}",
-                  name,
-                  domain,
-                  encrypted_value.len(),
-                  value.len()
-                );
-                value
-              }
-              None => {
-                log::warn!(
-                  "Cookie export: decryption failed name={} host={} encrypted={} bytes",
-                  name,
-                  domain,
-                  encrypted_value.len()
-                );
-                String::new()
-              }
-            },
-            None => {
+    while let Some(row) = rows
+      .next()
+      .map_err(|e| format!("Failed to read cookie row: {e}"))?
+    {
+      let name: String = row
+        .get(0)
+        .map_err(|e| format!("Failed to read cookie name: {e}"))?;
+      let plaintext_value: String = row
+        .get(1)
+        .map_err(|e| format!("Failed to read cookie value: {e}"))?;
+      let domain: String = row
+        .get(2)
+        .map_err(|e| format!("Failed to read cookie domain: {e}"))?;
+      let path: String = row
+        .get(3)
+        .map_err(|e| format!("Failed to read cookie path: {e}"))?;
+      let expires_utc: i64 = row
+        .get(4)
+        .map_err(|e| format!("Failed to read cookie expiry: {e}"))?;
+      let is_secure: i32 = row
+        .get(5)
+        .map_err(|e| format!("Failed to read cookie secure flag: {e}"))?;
+      let is_httponly: i32 = row
+        .get(6)
+        .map_err(|e| format!("Failed to read cookie httpOnly flag: {e}"))?;
+      let samesite: i32 = row
+        .get(7)
+        .map_err(|e| format!("Failed to read cookie sameSite: {e}"))?;
+      let creation_utc: i64 = row
+        .get(8)
+        .map_err(|e| format!("Failed to read cookie creation time: {e}"))?;
+      let last_access_utc: i64 = row
+        .get(9)
+        .map_err(|e| format!("Failed to read cookie last access time: {e}"))?;
+      let encrypted_value: Vec<u8> = row
+        .get(10)
+        .map_err(|e| format!("Failed to read encrypted cookie value: {e}"))?;
+
+      // Use plaintext value if available, otherwise decrypt encrypted_value.
+      // Decryption needs the host_key (domain) to verify and strip the
+      // SHA-256 integrity prefix Chromium prepends before encryption.
+      let value = if !plaintext_value.is_empty() {
+        log::debug!(
+          "Cookie export: using plaintext value name={} host={} len={}",
+          name,
+          domain,
+          plaintext_value.len()
+        );
+        plaintext_value
+      } else if !encrypted_value.is_empty() {
+        stats.encrypted_rows += 1;
+        match chrome_decrypt::decrypt_with_optional_key(&encrypted_value, &domain, encryption_key)
+        {
+          Some(value) => {
+            stats.decrypted_rows += 1;
+            log::debug!(
+              "Cookie export: decrypted cookie name={} host={} encrypted={} value_len={}",
+              name,
+              domain,
+              encrypted_value.len(),
+              value.len()
+            );
+            value
+          }
+          None => {
+            stats.failed_decryptions += 1;
+            if encryption_key.is_some() {
               log::warn!(
-                "Cookie export: missing encryption key for encrypted cookie name={} host={} bytes={}",
+                "Cookie export: decryption failed name={} host={} encrypted={} bytes",
                 name,
                 domain,
                 encrypted_value.len()
               );
-              String::new()
+            } else {
+              log::warn!(
+                "Cookie export: missing or unusable encryption key for encrypted cookie name={} host={} bytes={}",
+                name,
+                domain,
+                encrypted_value.len()
+              );
             }
+            String::new()
           }
-        } else {
-          log::debug!(
-            "Cookie export: empty cookie value name={} host={}",
-            name,
-            domain
-          );
-          String::new()
-        };
-
-        Ok(UnifiedCookie {
+        }
+      } else {
+        log::debug!(
+          "Cookie export: empty cookie value name={} host={}",
           name,
-          value,
-          domain,
-          path,
-          expires: Self::chrome_time_to_unix(expires_utc),
-          is_secure: is_secure != 0,
-          is_http_only: is_httponly != 0,
-          same_site: samesite,
-          creation_time: Self::chrome_time_to_unix(creation_utc),
-          last_accessed: Self::chrome_time_to_unix(last_access_utc),
-        })
-      })
-      .map_err(|e| format!("Failed to query cookies: {e}"))?
-      .collect::<Result<Vec<_>, _>>()
-      .map_err(|e| format!("Failed to collect cookies: {e}"))?;
+          domain
+        );
+        String::new()
+      };
 
-    Ok(cookies)
+      cookies.push(UnifiedCookie {
+        name,
+        value,
+        domain,
+        path,
+        expires: Self::chrome_time_to_unix(expires_utc),
+        is_secure: is_secure != 0,
+        is_http_only: is_httponly != 0,
+        same_site: samesite,
+        creation_time: Self::chrome_time_to_unix(creation_utc),
+        last_accessed: Self::chrome_time_to_unix(last_access_utc),
+      });
+    }
+
+    Ok(ChromeCookieReadOutcome { cookies, stats })
   }
 
   /// Write cookies to a Firefox/Camoufox profile.
@@ -1584,6 +1657,38 @@ impl CookieManager {
       }),
       Err(e) => Err(format!("Failed to write cookies: {e}")),
     }
+  }
+
+  /// Export normalized cookies for profile archives. If Chromium decryption is
+  /// incomplete, omit the normalized cookie archive so import keeps the raw
+  /// profile cookie DB copied from the export instead of replacing it with
+  /// empty plaintext values.
+  pub fn export_cookies_for_archive(
+    profile: &BrowserProfile,
+    profiles_dir: &Path,
+  ) -> Result<Option<String>, String> {
+    let cookies = match profile.browser.as_str() {
+      "camoufox" => Self::read_firefox_cookies(&Self::get_cookie_db_path(profile, profiles_dir)?)?,
+      "wayfern" => {
+        let db_path = Self::get_cookie_db_path(profile, profiles_dir)?;
+        let key = Self::get_chrome_encryption_key(profile, profiles_dir);
+        let outcome =
+          Self::read_chrome_cookies_with_stats(&profile.id.to_string(), &db_path, key.as_deref())?;
+        if outcome.stats.failed_decryptions > 0 {
+          log::warn!(
+            "Cookie export: skipping normalized cookies.json for profile {} because {}/{} encrypted cookies could not be decrypted",
+            profile.id,
+            outcome.stats.failed_decryptions,
+            outcome.stats.encrypted_rows
+          );
+          return Ok(None);
+        }
+        outcome.cookies
+      }
+      _ => return Err(format!("Unsupported browser type: {}", profile.browser)),
+    };
+
+    Ok(Some(Self::format_json_cookies(&cookies)))
   }
 
   /// Public API: Export cookies from a profile in the specified format
