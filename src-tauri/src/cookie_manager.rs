@@ -72,6 +72,30 @@ pub mod chrome_decrypt {
     String::from_utf8(decrypted.to_vec()).ok()
   }
 
+  fn decrypt_legacy_cookie(encrypted: &[u8], host_key: &str, key: &[u8]) -> Option<String> {
+    if encrypted.len() < 3 {
+      return None;
+    }
+
+    let prefix = &encrypted[..3];
+    if prefix != b"v10" && prefix != b"v11" {
+      return None;
+    }
+
+    let ciphertext = &encrypted[3..];
+    if ciphertext.is_empty() {
+      return Some(String::new());
+    }
+
+    let key: [u8; LEGACY_KEY_LEN] = key.try_into().ok()?;
+    let mut buf = ciphertext.to_vec();
+    let decrypted = Aes128CbcDec::new((&key).into(), &IV.into())
+      .decrypt_padded::<Pkcs7>(&mut buf)
+      .ok()?;
+
+    strip_integrity_prefix(decrypted, host_key)
+  }
+
   #[cfg(not(target_os = "windows"))]
   pub fn get_encryption_key(profile_data_path: &Path) -> Option<Vec<u8>> {
     let key_file = profile_data_path.join("os_crypt_key");
@@ -179,9 +203,13 @@ pub mod chrome_decrypt {
     }
     #[cfg(target_os = "windows")]
     {
+      if key.len() == LEGACY_KEY_LEN {
+        return decrypt_legacy_cookie(encrypted, host_key, key);
+      }
       if key.len() != WINDOWS_KEY_LEN {
         return None;
       }
+
       let decrypted = if encrypted.starts_with(b"v10") || encrypted.starts_with(b"v11") {
         if encrypted.len() < 3 + 12 {
           return None;
@@ -198,22 +226,7 @@ pub mod chrome_decrypt {
 
     #[cfg(not(target_os = "windows"))]
     {
-      let prefix = &encrypted[..3];
-      if prefix != b"v10" && prefix != b"v11" {
-        return None;
-      }
-      let ciphertext = &encrypted[3..];
-      if ciphertext.is_empty() {
-        return Some(String::new());
-      }
-
-      let key: [u8; LEGACY_KEY_LEN] = key.try_into().ok()?;
-      let mut buf = ciphertext.to_vec();
-      let decrypted = Aes128CbcDec::new((&key).into(), &IV.into())
-        .decrypt_padded::<Pkcs7>(&mut buf)
-        .ok()?;
-
-      strip_integrity_prefix(&decrypted, host_key)
+      decrypt_legacy_cookie(encrypted, host_key, key)
     }
   }
 }
