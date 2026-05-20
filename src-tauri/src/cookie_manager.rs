@@ -256,6 +256,7 @@ pub mod chrome_decrypt {
     }
   }
 
+  #[cfg(target_os = "windows")]
   fn has_version_prefix(encrypted: &[u8]) -> bool {
     encrypted.starts_with(b"v10") || encrypted.starts_with(b"v11")
   }

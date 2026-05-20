@@ -2629,7 +2629,8 @@ mod tests {
   fn zip_entry_exists(path: &Path, name: &str) -> bool {
     let file = fs::File::open(path).expect("zip should open");
     let mut archive = ZipArchive::new(file).expect("zip should be readable");
-    archive.by_name(name).is_ok()
+    let exists = archive.by_name(name).is_ok();
+    exists
   }
 
   fn write_profile_export_archive(
