@@ -516,6 +516,10 @@ impl WayfernManager {
     log::info!("Launching Wayfern on CDP port {port} (detached)");
 
     // Diagnostic: verify critical profile files and test cookie decryption
+    // Only run cookie decryption diagnostic on non-Windows platforms.
+    // On Windows, Chromium uses DPAPI for cookie encryption, not PBKDF2-derived keys.
+    // The os_crypt_key file does not contain a raw password suitable for AES decryption.
+    #[cfg(not(target_os = "windows"))]
     {
       let profile_path_buf = std::path::PathBuf::from(profile_path);
       let key_path = profile_path_buf.join("os_crypt_key");
