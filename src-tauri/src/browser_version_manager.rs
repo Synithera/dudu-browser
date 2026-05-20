@@ -776,6 +776,7 @@ impl BrowserVersionManager {
 
   // Private helper methods for each browser type
 
+  #[allow(dead_code)]
   async fn fetch_firefox_versions(
     &self,
     no_caching: bool,
@@ -794,6 +795,7 @@ impl BrowserVersionManager {
       .await
   }
 
+  #[allow(dead_code)]
   async fn fetch_firefox_developer_versions(
     &self,
     no_caching: bool,
@@ -814,6 +816,7 @@ impl BrowserVersionManager {
       .await
   }
 
+  #[allow(dead_code)]
   async fn fetch_zen_versions(
     &self,
     no_caching: bool,
@@ -838,6 +841,7 @@ impl BrowserVersionManager {
       .await
   }
 
+  #[allow(dead_code)]
   async fn fetch_brave_versions(
     &self,
     no_caching: bool,
@@ -885,6 +889,7 @@ impl BrowserVersionManager {
     Ok(releases)
   }
 
+  #[allow(dead_code)]
   async fn fetch_chromium_versions(
     &self,
     no_caching: bool,
@@ -903,6 +908,7 @@ impl BrowserVersionManager {
       .await
   }
 
+  #[allow(dead_code)]
   async fn fetch_camoufox_versions(
     &self,
     no_caching: bool,
@@ -921,6 +927,7 @@ impl BrowserVersionManager {
       .await
   }
 
+  #[allow(dead_code)]
   async fn fetch_wayfern_versions(
     &self,
     no_caching: bool,

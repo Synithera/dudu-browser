@@ -1203,6 +1203,7 @@ impl ApiClient {
   }
 
   /// Check if Wayfern has a compatible download for current platform
+  #[allow(dead_code)]
   pub fn has_wayfern_compatible_download(&self, version_info: &WayfernVersionInfo) -> bool {
     self.get_wayfern_download_url(version_info).is_some()
   }

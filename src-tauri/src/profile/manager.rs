@@ -2598,6 +2598,11 @@ mod tests {
     }
 
     let profile_manager = ProfileManager::instance();
+    let profiles_dir = profile_manager.get_profiles_dir();
+    if profiles_dir.exists() {
+      fs::remove_dir_all(&profiles_dir).expect("test profiles dir should be cleaned");
+    }
+    fs::create_dir_all(&profiles_dir).expect("test profiles dir should be created");
     (profile_manager, temp_dir)
   }
 
@@ -2805,12 +2810,14 @@ mod tests {
 
   #[test]
   fn test_profile_manager_creation() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
     let (_manager, _temp_dir) = create_test_profile_manager();
     // If we get here without panicking, the test passes
   }
 
   #[test]
   fn test_get_profiles_dir() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
     let (manager, _temp_dir) = create_test_profile_manager();
     let profiles_dir = manager.get_profiles_dir();
 
@@ -2826,6 +2833,7 @@ mod tests {
 
   #[test]
   fn test_get_common_firefox_preferences() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
     let (manager, _temp_dir) = create_test_profile_manager();
 
     let prefs = manager.get_common_firefox_preferences();
@@ -2845,6 +2853,7 @@ mod tests {
 
   #[test]
   fn test_get_binaries_dir() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
     let (manager, _temp_dir) = create_test_profile_manager();
 
     let binaries_dir = manager.get_binaries_dir();
@@ -2862,6 +2871,7 @@ mod tests {
 
   #[test]
   fn test_disable_proxy_settings_in_profile() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
     let (manager, temp_dir) = create_test_profile_manager();
 
     // Create a test profile directory
@@ -2888,6 +2898,7 @@ mod tests {
 
   #[test]
   fn test_apply_proxy_settings_to_profile() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
     let (manager, temp_dir) = create_test_profile_manager();
 
     // Create a test profile directory structure
@@ -2938,6 +2949,7 @@ mod tests {
 
   #[test]
   fn test_pac_url_encodes_spaces_in_path() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
     let (manager, temp_dir) = create_test_profile_manager();
 
     let uuid_dir = temp_dir.path().join("path with spaces");
@@ -3080,6 +3092,60 @@ mod tests {
     assert!(exported_cookies.contains("cookie-value"));
   }
 
+  #[cfg(target_os = "windows")]
+  #[test]
+  fn test_export_profiles_reads_wayfern_cookies_from_legacy_default_path() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let profile = BrowserProfile {
+      id: uuid::Uuid::new_v4(),
+      name: "Legacy Cookies".to_string(),
+      browser: "wayfern".to_string(),
+      version: "1.0.0".to_string(),
+      release_type: "stable".to_string(),
+      host_os: Some(get_host_os()),
+      ..BrowserProfile::default()
+    };
+    manager.save_profile(&profile).expect("profile should save");
+    let cookie = UnifiedCookie {
+      name: "legacy_sid".to_string(),
+      value: "legacy-cookie-value".to_string(),
+      domain: ".example.com".to_string(),
+      path: "/".to_string(),
+      expires: 1_700_000_000,
+      is_secure: true,
+      is_http_only: true,
+      same_site: 1,
+      creation_time: 1_700_000_000,
+      last_accessed: 1_700_000_100,
+    };
+    let cookies_json = CookieManager::format_json_cookies(&[cookie]);
+    CookieManager::import_cookies_into_profile(
+      &profile,
+      &manager.get_profiles_dir(),
+      &cookies_json,
+    )
+    .expect("cookie import should seed the profile");
+
+    let data_dir = profile.get_profile_data_path(&manager.get_profiles_dir());
+    let network_cookie_db = data_dir.join("Default").join("Network").join("Cookies");
+    let legacy_cookie_db = data_dir.join("Default").join("Cookies");
+    fs::rename(&network_cookie_db, &legacy_cookie_db)
+      .expect("cookie db should move to legacy Chromium location");
+
+    let destination = temp_dir.path().join("legacy-cookies.zip");
+    manager
+      .export_profiles(vec![profile.id.to_string()], destination.clone())
+      .expect("export should succeed");
+
+    let exported_cookies = read_zip_entry(
+      &destination,
+      &format!("profiles/{}/cookies.json", profile.id),
+    );
+    assert!(exported_cookies.contains("\"legacy_sid\""));
+    assert!(exported_cookies.contains("legacy-cookie-value"));
+  }
+
   #[test]
   fn test_export_profiles_skips_cookies_json_when_wayfern_decryption_incomplete() {
     let _guard = TEST_ENV_LOCK.lock().unwrap();
@@ -3116,6 +3182,11 @@ mod tests {
     .expect("cookie import should seed the profile");
 
     let data_dir = profile.get_profile_data_path(&manager.get_profiles_dir());
+    fs::write(
+      data_dir.join("Local State"),
+      r#"{"os_crypt":{"encrypted_key":"DPAPIencrypted-key"}}"#,
+    )
+    .expect("Windows Chromium Local State should write");
     let network_cookie_db = data_dir.join("Default").join("Network").join("Cookies");
     let cookie_db = if network_cookie_db.exists() {
       network_cookie_db
@@ -3144,6 +3215,13 @@ mod tests {
         &format!("profiles/{}/profile/Default/Network/Cookies", profile.id),
       ),
       "raw cookie DB must remain in the profile archive"
+    );
+    assert!(
+      zip_entry_exists(
+        &destination,
+        &format!("profiles/{}/profile/Local State", profile.id),
+      ),
+      "Windows Chromium Local State must remain with the raw cookie DB so encrypted cookies are restorable"
     );
     assert!(
       !zip_entry_exists(

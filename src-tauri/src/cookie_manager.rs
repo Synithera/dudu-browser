@@ -12,6 +12,7 @@ use tauri::AppHandle;
 /// so no encryption path is needed here — Chromium reads plaintext when
 /// `encrypted_value` is empty, regardless of what other cookies store.
 pub mod chrome_decrypt {
+  #[cfg(not(target_os = "windows"))]
   use aes::cipher::{block_padding::Pkcs7, BlockModeDecrypt, KeyIvInit};
   #[cfg(target_os = "windows")]
   use aes_gcm::{
@@ -20,13 +21,16 @@ pub mod chrome_decrypt {
   };
   #[cfg(target_os = "windows")]
   use base64::{engine::general_purpose::STANDARD, Engine as _};
+  #[cfg(not(target_os = "windows"))]
   use ring::pbkdf2;
   #[cfg(target_os = "windows")]
   use serde::Deserialize;
   use sha2::{Digest, Sha256};
+  #[cfg(not(target_os = "windows"))]
   use std::num::NonZeroU32;
   use std::path::Path;
 
+  #[cfg(not(target_os = "windows"))]
   type Aes128CbcDec = cbc::Decryptor<aes::Aes128>;
 
   /// PBKDF2 iteration count for deriving the AES key from the password stored
@@ -34,18 +38,22 @@ pub mod chrome_decrypt {
   /// macOS uses 1003 iterations, Linux uses 1. Getting this wrong produces a
   /// different AES key → silent decryption failure → empty cookie values.
   /// See `components/os_crypt/sync/os_crypt_{mac.mm,linux.cc}` in Chromium.
-  #[cfg(target_os = "macos")]
+  #[cfg(all(not(target_os = "windows"), target_os = "macos"))]
   const PBKDF2_ITERATIONS: u32 = 1003;
-  #[cfg(not(target_os = "macos"))]
+  #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
   const PBKDF2_ITERATIONS: u32 = 1;
 
+  #[cfg(not(target_os = "windows"))]
   const LEGACY_KEY_LEN: usize = 16; // AES-128
   #[cfg(target_os = "windows")]
   const WINDOWS_KEY_LEN: usize = 32; // AES-256
+  #[cfg(not(target_os = "windows"))]
   const SALT: &[u8] = b"saltysalt";
+  #[cfg(not(target_os = "windows"))]
   const IV: [u8; 16] = [b' '; 16]; // 16 spaces
   const HOST_HASH_LEN: usize = 32; // SHA-256 output length
 
+  #[cfg(not(target_os = "windows"))]
   fn derive_key(password: &[u8]) -> [u8; LEGACY_KEY_LEN] {
     let mut key = [0u8; LEGACY_KEY_LEN];
     // Using ring::pbkdf2 instead of the `pbkdf2` crate to avoid digest
@@ -72,6 +80,7 @@ pub mod chrome_decrypt {
     String::from_utf8(decrypted.to_vec()).ok()
   }
 
+  #[cfg(not(target_os = "windows"))]
   fn decrypt_legacy_cookie(encrypted: &[u8], host_key: &str, key: &[u8]) -> Option<String> {
     if encrypted.len() < 3 {
       return None;
@@ -141,7 +150,7 @@ pub mod chrome_decrypt {
       return None;
     }
 
-    let mut input = CRYPT_INTEGER_BLOB {
+    let input = CRYPT_INTEGER_BLOB {
       cbData: encrypted.len() as u32,
       pbData: encrypted.as_ptr() as *mut u8,
     };
@@ -152,7 +161,7 @@ pub mod chrome_decrypt {
 
     let ok = unsafe {
       CryptUnprotectData(
-        &mut input,
+        &input,
         None,
         None,
         None,
@@ -468,18 +477,40 @@ impl CookieManager {
     }
   }
 
+  fn wayfern_cookie_path_candidates(profile_data_path: &Path) -> Vec<PathBuf> {
+    let default_dir = profile_data_path.join("Default");
+    let network_path = default_dir.join("Network").join("Cookies");
+    let legacy_path = default_dir.join("Cookies");
+
+    #[cfg(target_os = "windows")]
+    {
+      vec![network_path, legacy_path]
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+      vec![legacy_path, network_path]
+    }
+  }
+
   /// Get the cookie database path for a profile (read-side: errors if missing).
   fn get_cookie_db_path(profile: &BrowserProfile, profiles_dir: &Path) -> Result<PathBuf, String> {
     let profile_data_path = profile.get_profile_data_path(profiles_dir);
 
     match profile.browser.as_str() {
       "wayfern" => {
-        let path = Self::wayfern_cookie_path(&profile_data_path);
-        if path.exists() {
-          Ok(path)
-        } else {
-          Err(format!("Cookie database not found at: {}", path.display()))
+        let candidates = Self::wayfern_cookie_path_candidates(&profile_data_path);
+        for path in &candidates {
+          if path.exists() {
+            return Ok(path.clone());
+          }
         }
+
+        let searched = candidates
+          .iter()
+          .map(|path| path.display().to_string())
+          .collect::<Vec<_>>()
+          .join(", ");
+        Err(format!("Cookie database not found at any of: {searched}"))
       }
       "camoufox" => {
         let path = profile_data_path.join("cookies.sqlite");
@@ -787,8 +818,7 @@ impl CookieManager {
         plaintext_value
       } else if !encrypted_value.is_empty() {
         stats.encrypted_rows += 1;
-        match chrome_decrypt::decrypt_with_optional_key(&encrypted_value, &domain, encryption_key)
-        {
+        match chrome_decrypt::decrypt_with_optional_key(&encrypted_value, &domain, encryption_key) {
           Some(value) => {
             stats.decrypted_rows += 1;
             log::debug!(

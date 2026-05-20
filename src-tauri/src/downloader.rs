@@ -135,6 +135,7 @@ impl Downloader {
   }
 
   /// Get platform and architecture information
+  #[allow(dead_code)]
   fn get_platform_info() -> (String, String) {
     let os = if cfg!(target_os = "windows") {
       "windows"
@@ -158,6 +159,7 @@ impl Downloader {
   }
 
   /// Find the appropriate Camoufox asset for the current platform and architecture
+  #[allow(dead_code)]
   fn find_camoufox_asset(
     &self,
     assets: &[crate::browser::GithubAsset],
