@@ -198,39 +198,22 @@ pub mod chrome_decrypt {
 
   #[cfg(target_os = "windows")]
   pub fn get_encryption_key(profile_data_path: &Path) -> Option<Vec<u8>> {
-    if let Some(key) = read_windows_local_state_key(profile_data_path) {
-      log::info!(
-        "Cookie decrypt: using Windows Local State key ({} bytes)",
-        key.len()
-      );
-      return Some(key);
-    }
-
-    log::warn!(
-      "Cookie decrypt: falling back to legacy os_crypt_key at {}",
-      profile_data_path.join("os_crypt_key").display()
-    );
-    let fallback = (|| {
-      let key_file = profile_data_path.join("os_crypt_key");
-      let contents = std::fs::read(&key_file).ok()?;
-      if contents.is_empty() {
-        log::warn!("Cookie decrypt: legacy key file is empty");
-        return None;
+    match read_windows_local_state_key(profile_data_path) {
+      Some(key) => {
+        log::info!(
+          "Cookie decrypt: using Windows Local State key ({} bytes)",
+          key.len()
+        );
+        Some(key)
       }
-      log::info!(
-        "Cookie decrypt: legacy key file loaded ({} bytes)",
-        contents.len()
-      );
-      Some(derive_key(&contents).to_vec())
-    })();
-
-    if let Some(ref key) = fallback {
-      log::info!(
-        "Cookie decrypt: using legacy derived key ({} bytes)",
-        key.len()
-      );
+      None => {
+        log::warn!(
+          "Cookie decrypt: Windows Local State key not available at {}",
+          profile_data_path.join("Local State").display()
+        );
+        None
+      }
     }
-    fallback
   }
 
   /// Decrypt a Chrome encrypted cookie value.
@@ -251,9 +234,6 @@ pub mod chrome_decrypt {
         encrypted.len(),
         key.len()
       );
-      if key.len() == LEGACY_KEY_LEN {
-        return decrypt_legacy_cookie(encrypted, host_key, key);
-      }
       if key.len() != WINDOWS_KEY_LEN {
         log::warn!(
           "Cookie decrypt: unsupported Windows key length {} for host {}",
@@ -1162,7 +1142,7 @@ impl CookieManager {
       "camoufox" => Self::read_firefox_cookies(&source_db_path)?,
       "wayfern" => {
         let key = Self::get_chrome_encryption_key(source, &profiles_dir);
-        Self::read_chrome_cookies(&source_db_path, key.as_deref())?
+        Self::read_chrome_cookies(&source.id.to_string(), &source_db_path, key.as_deref())?
       }
       _ => return Err(format!("Unsupported browser type: {}", source.browser)),
     };
@@ -2090,7 +2070,7 @@ mod tests {
     CookieManager::write_chrome_cookies(&chrome_db, &source_cookies).unwrap();
 
     // Read back from the Chrome DB (as if reading from the Wayfern profile).
-    let from_chrome = CookieManager::read_chrome_cookies(&chrome_db, None).unwrap();
+    let from_chrome = CookieManager::read_chrome_cookies("test", &chrome_db, None).unwrap();
     assert_eq!(from_chrome.len(), 2);
     let c_user_src = from_chrome.iter().find(|c| c.name == "c_user").unwrap();
     assert_eq!(c_user_src.value, "100012345678");
@@ -2186,7 +2166,7 @@ mod tests {
 
     CookieManager::write_chrome_cookies(&chrome_db, &from_ff).unwrap();
 
-    let from_chrome = CookieManager::read_chrome_cookies(&chrome_db, None).unwrap();
+    let from_chrome = CookieManager::read_chrome_cookies("test", &chrome_db, None).unwrap();
     assert_eq!(from_chrome.len(), 1);
     assert_eq!(from_chrome[0].value, "abc123def456");
 
@@ -2315,7 +2295,7 @@ mod tests {
     assert_eq!(inserted, 1);
     assert_eq!(replaced, 0);
 
-    let read = CookieManager::read_chrome_cookies(&db_path, None).unwrap();
+    let read = CookieManager::read_chrome_cookies("test", &db_path, None).unwrap();
     assert_eq!(read.len(), 1);
     assert_eq!(read[0].value, "token123");
 
