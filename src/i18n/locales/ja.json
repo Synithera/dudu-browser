@@ -33,7 +33,9 @@
       "minimize": "最小化",
       "saving": "保存中…",
       "saved": "保存しました",
-      "copied": "コピーしました"
+      "copied": "コピーしました",
+      "next": "Next",
+      "createAndLaunch": "Create & Launch"
     },
     "status": {
       "active": "アクティブ",
@@ -127,12 +129,12 @@
       "title": "デフォルトブラウザ",
       "setAsDefault": "デフォルトブラウザに設定",
       "alreadyDefault": "既にデフォルトブラウザです",
-      "description": "デフォルトに設定すると、Donut Browser がウェブリンクを処理し、使用するプロファイルを選択できます。"
+      "description": "デフォルトに設定すると、Dudu Browser がウェブリンクを処理し、使用するプロファイルを選択できます。"
     },
     "permissions": {
       "title": "システム権限",
       "loading": "権限を読み込み中...",
-      "description": "これらの権限により、Donut Browser から起動したブラウザがシステムリソースにアクセスできます。各ウェブサイトは個別に許可を求めます。",
+      "description": "これらの権限により、Dudu Browser から起動したブラウザがシステムリソースにアクセスできます。各ウェブサイトは個別に許可を求めます。",
       "microphone": "マイク",
       "microphoneDescription": "ブラウザアプリケーションのマイクアクセス",
       "camera": "カメラ",
@@ -170,13 +172,7 @@
       }
     },
     "commercial": {
-      "title": "商用ライセンス",
-      "trialActive": "トライアル: 残り {{days}} 日 {{hours}} 時間",
-      "trialActiveDescription": "トライアル期間中は商用利用が無料です。期間が終了してもすべての機能はそのまま使用できます — 個人利用は引き続き無料で、商用利用のみライセンスが必要になります。",
-      "trialExpired": "トライアル期限切れ",
-      "trialExpiredDescription": "個人利用は引き続き無料です。商用利用にはライセンスが必要です。",
-      "subscriptionActive": "サブスクリプション中 — {{plan}} プラン",
-      "subscriptionActiveDescription": "Donut Browser のサブスクリプションが有効です。プランの期間中、商用利用がライセンスされます。"
+      "title": "商用ライセンス"
     },
     "advanced": {
       "title": "詳細設定",
@@ -189,9 +185,35 @@
       "copyLogsDescription": "最新のログファイル（最大 5 MB）をクリップボードにまとめ、不具合報告で共有できるようにします。"
     },
     "disableAutoUpdates": "アプリの自動更新を無効にする",
-    "disableAutoUpdatesDescription": "Donut Browserの自動更新確認・インストールを無効にします。ブラウザの更新には影響しません。",
+    "disableAutoUpdatesDescription": "Dudu Browserの自動更新確認・インストールを無効にします。ブラウザの更新には影響しません。",
     "keepDecryptedProfilesInRam": "復号済みプロファイルをRAMに保持",
-    "keepDecryptedProfilesInRamDescription": "起動を高速化するため、パスワード保護されたプロファイルの復号済みコピーをRAMに保持します。ディスク上のコピーは常に暗号化されたままです。"
+    "keepDecryptedProfilesInRamDescription": "起動を高速化するため、パスワード保護されたプロファイルの復号済みコピーをRAMに保持します。ディスク上のコピーは常に暗号化されたままです。",
+    "tabs": {
+      "general": "General",
+      "defaults": "Defaults",
+      "sync": "Sync",
+      "account": "Account"
+    },
+    "defaults": {
+      "title": "Default Settings",
+      "searchEngine": "Default Search Engine",
+      "searchEngineLabel": "Search engine",
+      "searchEngineDescription": "Choose which search engine to use for new profiles."
+    },
+    "sync": {
+      "title": "Cloud Sync",
+      "description": "Sync your profiles across devices",
+      "manageAccount": "Manage Account",
+      "cloudSync": "Cloud Sync",
+      "cloudConnectedDescription": "Syncing to {{plan}} cloud account",
+      "cloudNotConnected": "Sign in to sync profiles, proxies, groups, and extensions across devices.",
+      "setupCloudSync": "Set up cloud sync",
+      "selfHosted": "Self-Hosted Sync"
+    },
+    "account": {
+      "subscription": "Subscription",
+      "manageSubscription": "Manage subscription"
+    }
   },
   "header": {
     "searchPlaceholder": "プロファイルを検索...",
@@ -208,9 +230,9 @@
       "extensions": "拡張機能"
     },
     "newProfile": "新規",
-    "donutLogo": "Donut Browser ロゴ",
     "scrollGroupsLeft": "グループを左へスクロール",
-    "scrollGroupsRight": "グループを右へスクロール"
+    "scrollGroupsRight": "グループを右へスクロール",
+    "duduLogo": "Dudu Browser ロゴ"
   },
   "profiles": {
     "title": "プロファイル",
@@ -295,11 +317,19 @@
       "assignToGroup": "グループに割り当て",
       "assignProxy": "プロキシを割り当て",
       "assignExtensionGroup": "拡張機能グループを割り当て",
-      "copyCookies": "Cookieをコピー"
+      "copyCookies": "Cookieをコピー",
+      "export": "プロファイルをエクスポート"
     },
     "passwordProtectedBadge": "パスワード保護",
     "launchHook": {
       "placeholder": "https://example.com/track-launch"
+    },
+    "export": {
+      "noneSelected": "エクスポートするプロファイルを少なくとも1つ選択してください。",
+      "runningBlocked": "エクスポートする前に次のプロファイルを停止してください: {{names}}",
+      "zipFilter": "ZIPアーカイブ",
+      "saveTitle": "プロファイルをエクスポート",
+      "success": "{{count}} 個のプロファイルをエクスポートしました"
     }
   },
   "createProfile": {
@@ -351,6 +381,36 @@
     "passwordProtect": {
       "label": "このプロファイルをパスワードで保護",
       "description": "ディスク上のプロファイルデータを暗号化します。起動に必要です。"
+    },
+    "wizard": {
+      "step1": {
+        "details": "Details",
+        "detailsDescription": "Enter your profile name and choose a browser core",
+        "profileName": "Profile Name",
+        "profileNamePlaceholder": "e.g. Work Profile",
+        "browser": "Browser Core",
+        "browserDescription": "Choose the browser engine for this profile"
+      },
+      "step2": {
+        "proxy": "Proxy",
+        "proxyDescription": "Configure proxy settings for this profile",
+        "proxyType": "Proxy Type",
+        "noProxy": "No Proxy",
+        "noProxyDescription": "Route traffic directly without a proxy",
+        "manual": "Use Existing Proxy",
+        "manualDescription": "Select from your configured proxies",
+        "addProxy": "Add Proxy",
+        "addProxyDescription": "Create a new proxy configuration"
+      },
+      "step3": {
+        "review": "Review",
+        "reviewDescription": "Review your profile configuration before creating",
+        "summary": "Profile Summary",
+        "profileName": "Profile Name",
+        "browser": "Browser",
+        "proxy": "Proxy",
+        "proxyNone": "None (Direct connection)"
+      }
     }
   },
   "deleteDialog": {
@@ -1189,7 +1249,8 @@
     },
     "fingerprint": {
       "notSupported": "フィンガープリント編集は Camoufox / Wayfern プロファイルでのみ利用できます。"
-    }
+    },
+    "quickActions": ""
   },
   "extensions": {
     "title": "拡張機能",
@@ -1380,7 +1441,7 @@
     "profileFolderPath": "プロファイルフォルダパス:",
     "profileFolderPlaceholder": "プロファイルフォルダのフルパスを入力",
     "browseFolderTitle": "フォルダを参照",
-    "examplePaths": "パスの例:",
+    "examplePaths": "パスの例:\nmacOS: ~/Library/Application Support/Chromium/Default\nWindows: %LOCALAPPDATA%\\Chromium\\User Data\\Default\nLinux: ~/.config/chromium/Default",
     "selectFolderTitle": "ブラウザプロファイルフォルダを選択",
     "folderDialogFailed": "フォルダダイアログを開けませんでした",
     "detectFailed": "既存のブラウザプロファイルの検出に失敗しました",
@@ -1394,7 +1455,21 @@
     "noProxy": "プロキシなし",
     "nextButton": "次へ",
     "importButton": "インポート",
-    "importedAs": "このプロファイルは {{browser}} プロファイルとしてインポートされます。"
+    "importedAs": "このプロファイルは {{browser}} プロファイルとしてインポートされます。",
+    "archiveImport": "Dudu アーカイブ",
+    "archiveTitle": "Dudu プロファイルアーカイブをインポート",
+    "archivePath": "アーカイブファイル:",
+    "archivePlaceholder": "Dudu プロファイルエクスポート ZIP を選択",
+    "browseArchiveTitle": "アーカイブを参照",
+    "selectArchiveTitle": "Dudu プロファイルアーカイブを選択",
+    "archiveZipFilter": "ZIP アーカイブ",
+    "archiveDialogFailed": "アーカイブダイアログを開けませんでした",
+    "selectArchive": "先に Dudu プロファイルアーカイブを選択してください。",
+    "archiveInspecting": "アーカイブを読み込んでいます...",
+    "archivePreviewCount": "{{count}} 件のプロファイルをインポートできます",
+    "archiveVersion": "v{{version}} でエクスポート",
+    "archiveRenamedFrom": "{{name}} から名前を変更",
+    "archiveImportedSuccess": "{{count}} 件のプロファイルをインポートしました"
   },
   "syncTooltips": {
     "syncing": "同期中...",
@@ -1537,7 +1612,7 @@
   },
   "wayfernTerms": {
     "title": "Wayfern 利用規約",
-    "description": "Donut Browser を使用する前に、Wayfern の利用規約を読み、同意する必要があります。",
+    "description": "Dudu Browser を使用する前に、Wayfern の利用規約を読み、同意する必要があります。",
     "reviewLabel": "次の URL で利用規約をご確認ください:",
     "agreeNotice": "「同意します」をクリックすると、これらの条項に拘束されることに同意します。",
     "acceptButton": "同意します",
@@ -1545,21 +1620,13 @@
     "acceptFailed": "規約への同意に失敗しました",
     "tryAgain": "もう一度お試しください"
   },
-  "commercialTrial": {
-    "title": "商用試用期間が終了しました",
-    "description": "2 週間の商用試用期間が終了しました。",
-    "body": "商用目的で Donut Browser を使用する場合は、続行するために商用ライセンスを購入する必要があります。個人利用は引き続き無料でお使いいただけます。",
-    "understandButton": "了解しました",
-    "failed": "確認の保存に失敗しました",
-    "tryAgain": "もう一度お試しください"
-  },
   "permissionDialog": {
     "titleMicrophone": "マイクへのアクセスが必要です",
     "titleCamera": "カメラへのアクセスが必要です",
-    "descMicrophone": "Donut Browser はブラウザのマイク機能を有効にするためにマイクへのアクセスを必要とします。マイクを使用するウェブサイトはそれぞれ個別に許可を求めます。",
-    "descCamera": "Donut Browser はブラウザのカメラ機能を有効にするためにカメラへのアクセスを必要とします。カメラを使用するウェブサイトはそれぞれ個別に許可を求めます。",
-    "grantedMicrophone": "許可が付与されました!Donut Browser から起動したブラウザはマイクにアクセスできます。",
-    "grantedCamera": "許可が付与されました!Donut Browser から起動したブラウザはカメラにアクセスできます。",
+    "descMicrophone": "Dudu Browser はブラウザのマイク機能を有効にするためにマイクへのアクセスを必要とします。マイクを使用するウェブサイトはそれぞれ個別に許可を求めます。",
+    "descCamera": "Dudu Browser はブラウザのカメラ機能を有効にするためにカメラへのアクセスを必要とします。カメラを使用するウェブサイトはそれぞれ個別に許可を求めます。",
+    "grantedMicrophone": "許可が付与されました!Dudu Browser から起動したブラウザはマイクにアクセスできます。",
+    "grantedCamera": "許可が付与されました!Dudu Browser から起動したブラウザはカメラにアクセスできます。",
     "notGrantedMicrophone": "許可されていません。下のボタンを押してマイクへのアクセスを要求してください。",
     "notGrantedCamera": "許可されていません。下のボタンを押してカメラへのアクセスを要求してください。",
     "doneButton": "完了",
@@ -1672,7 +1739,7 @@
   },
   "appUpdate": {
     "toast": {
-      "updateFailed": "Donut Browser の更新に失敗しました",
+      "updateFailed": "Dudu Browser の更新に失敗しました",
       "restartFailed": "再起動に失敗しました",
       "updateReady": "アップデートの準備完了。再起動して適用",
       "manualDownloadRequired": "手動ダウンロードが必要です",
@@ -1756,7 +1823,7 @@
     },
     "warnings": {
       "forgetWarningTitle": "重要: このパスワードは復元できません",
-      "forgetWarningBody": "Donut Browserはこのパスワードをリセット、復元、回避することはできません。忘れた場合、このプロファイルのデータへのアクセスは永続的に失われます。"
+      "forgetWarningBody": "Dudu Browserはこのパスワードをリセット、復元、回避することはできません。忘れた場合、このプロファイルのデータへのアクセスは永続的に失われます。"
     },
     "modes": {
       "set": "設定",
@@ -1792,7 +1859,13 @@
     "invalidLaunchHookUrl": "起動フックURLが無効です。完全な http:// または https:// URL を使用してください。",
     "cookieDbLocked": "Cookie を読み取れません — データベースがロックされています。ブラウザを閉じてから再試行してください。",
     "cookieDbUnavailable": "Cookie を読み取れません — Cookie ストアを利用できません。",
-    "selfHostedRequiresLogout": "セルフホストサーバーを設定する前に Donut アカウントからサインアウトしてください。"
+    "selfHostedRequiresLogout": "セルフホストサーバーを設定する前に Dudu アカウントからサインアウトしてください。",
+    "profileExportEmpty": "エクスポートするプロファイルを少なくとも1つ選択してください。",
+    "invalidExportDestination": "有効なエクスポート先を選択してください。",
+    "profileExportFailed": "プロファイルのエクスポートに失敗しました: {{detail}}",
+    "profileImportEmpty": "選択したアーカイブにプロファイルが含まれていません。",
+    "invalidImportArchive": "有効な Dudu プロファイルエクスポートアーカイブを選択してください。",
+    "profileImportFailed": "プロファイルのインポートに失敗しました: {{detail}}"
   },
   "rail": {
     "profiles": "プロファイル",
@@ -1866,8 +1939,8 @@
     },
     "selfHosted": {
       "title": "セルフホスト同期サーバー",
-      "description": "Donut を独自の donut-sync サーバーに接続して、ホスト型クラウドを使わずにプロファイル、プロキシ、グループ、拡張機能を同期します。",
-      "disabledWhileLoggedIn": "Donut アカウントにサインインしている間はセルフホスト同期を利用できません。カスタムサーバーを使うにはサインアウトしてください。",
+      "description": "Dudu を独自の dudu-sync サーバーに接続して、ホスト型クラウドを使わずにプロファイル、プロキシ、グループ、拡張機能を同期します。",
+      "disabledWhileLoggedIn": "Dudu アカウントにサインインしている間はセルフホスト同期を利用できません。カスタムサーバーを使うにはサインアウトしてください。",
       "connectionStatus": "接続:",
       "statusUnknown": "未テスト",
       "testConnection": "接続をテスト",
@@ -1904,5 +1977,53 @@
     "goIntegrations": "統合へ移動",
     "goAccount": "アカウントへ移動",
     "goSettings": "設定へ移動"
+  },
+  "sidebar": {
+    "profileCount": "{{count}} profiles",
+    "createProfile": "Create Profile"
+  },
+  "dashboard": {
+    "empty": {
+      "title": "プロファイルがまだありません",
+      "description": "安全でプライベートなブラウジングを始めるには、最初の分離ブラウザプロファイルを作成してください。",
+      "createFirst": "最初のプロファイルを作成",
+      "tipTotalIsolation": "完全分離",
+      "tipTotalIsolationDesc": "各プロファイルは一意のフィンガープリントと個別のストレージを持ちます。",
+      "tipProxySupport": "プロキシサポート",
+      "tipProxySupportDesc": "特定のプロキシをプロファイルにバインドして地域アクセスを可能にします。",
+      "tipSmartFingerprints": "スマートフィンガープリント",
+      "tipSmartFingerprintsDesc": "現実的なブラウザパラメータを自動生成します。"
+    },
+    "grid": {
+      "title": "ブラウザプロファイル",
+      "description": "分離されたブラウジング環境を安全に管理します。",
+      "empty": "プロファイルが見つかりません。",
+      "filter": "フィルター"
+    },
+    "viewToggle": {
+      "grid": "グリッド表示",
+      "list": "リスト表示"
+    }
+  },
+  "profileCard": {
+    "run": "プロファイルを実行",
+    "stop": "停止",
+    "proxyActive": "プロキシアクティブ",
+    "proxyError": "プロキシエラー",
+    "noProxy": "プロキシなし",
+    "noTags": "タグなし"
+  },
+  "onboarding": {
+    "title": "Dudu Browser へようこそ",
+    "subtitle": "ユニークなフィンガープリント、プロキシサポート、クラウド同期で隔離されたブラウジング環境を作成します。",
+    "getStarted": "はじめる",
+    "trust": {
+      "privacy": "あなたのプライバシーが最優先です",
+      "encryption": "エンドツーエンドの暗号化同期",
+      "opensource": "オープンソースで監査可能",
+      "privacyDesc": "お客様の閲覧アクティビティを追跡することはありません。",
+      "encryptionDesc": "データはデバイスから送信される前に暗号化されます。",
+      "opensourceDesc": "コードは公開されており、レビュー可能です。"
+    }
   }
 }

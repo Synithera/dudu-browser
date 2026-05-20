@@ -99,9 +99,9 @@ copy_binary() {
   fi
 }
 
-# Copy donut-proxy binary
-copy_binary "donut-proxy"
+# Copy dudu-proxy binary
+copy_binary "dudu-proxy"
 
-# Copy donut-daemon binary
-copy_binary "donut-daemon"
+# Copy dudu-daemon binary
+copy_binary "dudu-daemon"
 

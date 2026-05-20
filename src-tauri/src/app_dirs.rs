@@ -28,9 +28,9 @@ pub fn is_portable() -> bool {
 
 pub fn app_name() -> &'static str {
   if cfg!(debug_assertions) {
-    "DonutBrowserDev"
+    "DuduBrowserDev"
   } else {
-    "DonutBrowser"
+    "DuduBrowser"
   }
 }
 
@@ -42,7 +42,7 @@ pub fn data_dir() -> PathBuf {
     }
   }
 
-  if let Ok(dir) = std::env::var("DONUTBROWSER_DATA_DIR") {
+  if let Ok(dir) = std::env::var("DUDUBROWSER_DATA_DIR") {
     return PathBuf::from(dir);
   }
 
@@ -61,7 +61,7 @@ pub fn cache_dir() -> PathBuf {
     }
   }
 
-  if let Ok(dir) = std::env::var("DONUTBROWSER_CACHE_DIR") {
+  if let Ok(dir) = std::env::var("DUDUBROWSER_CACHE_DIR") {
     return PathBuf::from(dir);
   }
 
@@ -170,8 +170,8 @@ mod tests {
   fn test_app_name() {
     let name = app_name();
     assert!(
-      name == "DonutBrowser" || name == "DonutBrowserDev",
-      "app_name should be DonutBrowser or DonutBrowserDev, got: {name}"
+      name == "DuduBrowser" || name == "DuduBrowserDev",
+      "app_name should be DuduBrowser or DuduBrowserDev, got: {name}"
     );
   }
 
@@ -208,7 +208,7 @@ mod tests {
 
   #[test]
   fn test_set_test_data_dir() {
-    let tmp = PathBuf::from("/tmp/test-donut-data");
+    let tmp = PathBuf::from("/tmp/test-dudu-data");
     let _guard = set_test_data_dir(tmp.clone());
     assert_eq!(data_dir(), tmp);
     assert_eq!(profiles_dir(), tmp.join("profiles"));
@@ -217,7 +217,7 @@ mod tests {
 
   #[test]
   fn test_set_test_cache_dir() {
-    let tmp = PathBuf::from("/tmp/test-donut-cache");
+    let tmp = PathBuf::from("/tmp/test-dudu-cache");
     let _guard = set_test_cache_dir(tmp.clone());
     assert_eq!(cache_dir(), tmp);
   }

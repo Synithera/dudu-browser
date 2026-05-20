@@ -124,7 +124,7 @@ struct SyncResumeState {
 
 impl SyncResumeState {
   fn path(profile_dir: &Path) -> std::path::PathBuf {
-    profile_dir.join(".donut-sync").join("resume-state.json")
+    profile_dir.join(".dudu-sync").join("resume-state.json")
   }
 
   fn load(profile_dir: &Path) -> Option<Self> {

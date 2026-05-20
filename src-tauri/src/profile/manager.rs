@@ -7,10 +7,78 @@ use crate::events;
 use crate::profile::types::{get_host_os, BrowserProfile, SyncMode};
 use crate::proxy_manager::PROXY_MANAGER;
 use crate::wayfern_manager::WayfernConfig;
+use std::collections::HashSet;
 use std::fs::{self, create_dir_all};
+use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 use sysinfo::{Pid, ProcessRefreshKind, RefreshKind, System};
 use url::Url;
+
+#[derive(Debug, serde::Serialize)]
+pub struct ExportProfilesResult {
+  pub exported_count: usize,
+  pub destination_path: String,
+  pub profile_names: Vec<String>,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct ImportProfilesResult {
+  pub imported_count: usize,
+  pub profile_names: Vec<String>,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct ProfileExportPreview {
+  pub schema_version: u32,
+  pub exported_at: u64,
+  pub app_version: String,
+  pub profiles: Vec<ProfileExportPreviewProfile>,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct ProfileExportPreviewProfile {
+  pub id: String,
+  pub name: String,
+  pub import_name: String,
+  pub browser: String,
+  pub version: String,
+  pub has_profile_data: bool,
+  pub password_protected: bool,
+  pub ephemeral: bool,
+  pub name_conflict: bool,
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+struct ExportProfilesManifest {
+  schema_version: u32,
+  exported_at: u64,
+  app_version: String,
+  profiles: Vec<ExportedProfileManifest>,
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+struct ExportedProfileManifest {
+  id: String,
+  name: String,
+  browser: String,
+  version: String,
+  has_profile_data: bool,
+  password_protected: bool,
+  ephemeral: bool,
+}
+
+fn err_code(code: &'static str) -> String {
+  serde_json::json!({ "code": code }).to_string()
+}
+
+fn err_with(code: &'static str, params: &[(&str, String)]) -> String {
+  let mut map = serde_json::Map::new();
+  for (k, v) in params {
+    map.insert((*k).to_string(), serde_json::Value::String(v.clone()));
+  }
+  serde_json::json!({ "code": code, "params": serde_json::Value::Object(map) }).to_string()
+}
 
 fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
   let tmp = path.with_extension(match path.extension().and_then(|e| e.to_str()) {
@@ -474,6 +542,498 @@ impl ProfileManager {
     }
 
     Ok(profiles)
+  }
+
+  pub fn export_profiles(
+    &self,
+    profile_ids: Vec<String>,
+    destination_path: PathBuf,
+  ) -> Result<ExportProfilesResult, String> {
+    if profile_ids.is_empty() {
+      return Err(err_code("PROFILE_EXPORT_EMPTY"));
+    }
+
+    if destination_path.as_os_str().is_empty() {
+      return Err(err_code("INVALID_EXPORT_DESTINATION"));
+    }
+
+    if let Some(parent) = destination_path.parent() {
+      if !parent.as_os_str().is_empty() {
+        create_dir_all(parent).map_err(|_| err_code("INVALID_EXPORT_DESTINATION"))?;
+      }
+    }
+
+    let profiles_dir = self.get_profiles_dir();
+    let profiles = self
+      .list_profiles()
+      .map_err(|e| err_with("PROFILE_EXPORT_FAILED", &[("detail", e.to_string())]))?;
+    let mut selected_profiles = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    for profile_id in profile_ids {
+      let profile_uuid =
+        uuid::Uuid::parse_str(&profile_id).map_err(|_| err_code("INVALID_PROFILE_ID"))?;
+      if !seen.insert(profile_uuid) {
+        continue;
+      }
+      let profile = profiles
+        .iter()
+        .find(|p| p.id == profile_uuid)
+        .cloned()
+        .ok_or_else(|| err_code("PROFILE_NOT_FOUND"))?;
+      if profile.process_id.is_some() && !profile.is_cross_os() {
+        return Err(err_with(
+          "PROFILE_RUNNING",
+          &[("name", profile.name.clone())],
+        ));
+      }
+      selected_profiles.push(profile);
+    }
+
+    let temp_path = destination_path.with_extension(match destination_path.extension() {
+      Some(ext) => format!("{}.tmp", ext.to_string_lossy()),
+      None => "tmp".to_string(),
+    });
+
+    let write_result = (|| -> Result<(), Box<dyn std::error::Error>> {
+      let file = fs::File::create(&temp_path)?;
+      let writer = BufWriter::new(file);
+      let mut zip = zip::ZipWriter::new(writer);
+      let options = zip::write::FileOptions::<()>::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+
+      let exported_at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+      let manifest_profiles: Vec<ExportedProfileManifest> = selected_profiles
+        .iter()
+        .map(|profile| {
+          let profile_data_dir = profile.get_profile_data_path(&profiles_dir);
+          ExportedProfileManifest {
+            id: profile.id.to_string(),
+            name: profile.name.clone(),
+            browser: profile.browser.clone(),
+            version: profile.version.clone(),
+            has_profile_data: profile_data_dir.is_dir(),
+            password_protected: profile.password_protected,
+            ephemeral: profile.ephemeral,
+          }
+        })
+        .collect();
+      let manifest = ExportProfilesManifest {
+        schema_version: 1,
+        exported_at,
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        profiles: manifest_profiles,
+      };
+
+      zip.start_file("manifest.json", options)?;
+      zip.write_all(serde_json::to_string_pretty(&manifest)?.as_bytes())?;
+
+      for profile in &selected_profiles {
+        let profile_root_name = format!("profiles/{}/", profile.id);
+        zip.add_directory(&profile_root_name, options)?;
+
+        let metadata_path = profiles_dir
+          .join(profile.id.to_string())
+          .join("metadata.json");
+        if metadata_path.is_file() {
+          zip.start_file(format!("{profile_root_name}metadata.json"), options)?;
+          let metadata = fs::read(&metadata_path)?;
+          zip.write_all(&metadata)?;
+        } else {
+          zip.start_file(format!("{profile_root_name}metadata.json"), options)?;
+          zip.write_all(serde_json::to_string_pretty(profile)?.as_bytes())?;
+        }
+
+        let profile_data_dir = profile.get_profile_data_path(&profiles_dir);
+        if profile_data_dir.is_dir() {
+          zip.add_directory(format!("{profile_root_name}profile/"), options)?;
+          Self::add_directory_to_zip(
+            &mut zip,
+            &profile_data_dir,
+            &profile_data_dir,
+            &format!("{profile_root_name}profile"),
+            options,
+          )?;
+        }
+      }
+
+      zip.finish()?;
+      Ok(())
+    })();
+
+    if let Err(e) = write_result {
+      let _ = fs::remove_file(&temp_path);
+      return Err(err_with(
+        "PROFILE_EXPORT_FAILED",
+        &[("detail", e.to_string())],
+      ));
+    }
+
+    if destination_path.exists() {
+      fs::remove_file(&destination_path).map_err(|e| {
+        let _ = fs::remove_file(&temp_path);
+        err_with("PROFILE_EXPORT_FAILED", &[("detail", e.to_string())])
+      })?;
+    }
+    fs::rename(&temp_path, &destination_path).map_err(|e| {
+      let _ = fs::remove_file(&temp_path);
+      err_with("PROFILE_EXPORT_FAILED", &[("detail", e.to_string())])
+    })?;
+
+    Ok(ExportProfilesResult {
+      exported_count: selected_profiles.len(),
+      destination_path: destination_path.to_string_lossy().to_string(),
+      profile_names: selected_profiles
+        .into_iter()
+        .map(|profile| profile.name)
+        .collect(),
+    })
+  }
+
+  pub fn inspect_profile_export(
+    &self,
+    archive_path: PathBuf,
+  ) -> Result<ProfileExportPreview, String> {
+    let mut archive = Self::open_profile_export_archive(&archive_path)?;
+    Self::validate_zip_entry_paths(&mut archive)?;
+    let manifest = Self::read_profile_export_manifest(&mut archive)?;
+    let existing_profiles = self
+      .list_profiles()
+      .map_err(|e| err_with("PROFILE_IMPORT_FAILED", &[("detail", e.to_string())]))?;
+    let mut used_names = Self::profile_name_set(existing_profiles.iter().map(|p| p.name.as_str()));
+
+    let profiles = manifest
+      .profiles
+      .iter()
+      .map(|profile| {
+        let (import_name, name_conflict) =
+          Self::unique_import_profile_name(&profile.name, &mut used_names);
+        ProfileExportPreviewProfile {
+          id: profile.id.clone(),
+          name: profile.name.clone(),
+          import_name,
+          browser: profile.browser.clone(),
+          version: profile.version.clone(),
+          has_profile_data: profile.has_profile_data,
+          password_protected: profile.password_protected,
+          ephemeral: profile.ephemeral,
+          name_conflict,
+        }
+      })
+      .collect();
+
+    Ok(ProfileExportPreview {
+      schema_version: manifest.schema_version,
+      exported_at: manifest.exported_at,
+      app_version: manifest.app_version,
+      profiles,
+    })
+  }
+
+  pub fn import_profiles(&self, archive_path: PathBuf) -> Result<ImportProfilesResult, String> {
+    let mut archive = Self::open_profile_export_archive(&archive_path)?;
+    Self::validate_zip_entry_paths(&mut archive)?;
+    let manifest = Self::read_profile_export_manifest(&mut archive)?;
+    let profiles_dir = self.get_profiles_dir();
+    let existing_profiles = self
+      .list_profiles()
+      .map_err(|e| err_with("PROFILE_IMPORT_FAILED", &[("detail", e.to_string())]))?;
+    let mut used_names = Self::profile_name_set(existing_profiles.iter().map(|p| p.name.as_str()));
+    let valid_proxy_ids: HashSet<String> = PROXY_MANAGER
+      .get_stored_proxies()
+      .into_iter()
+      .map(|proxy| proxy.id)
+      .collect();
+    let valid_vpn_ids: HashSet<String> = crate::vpn::VPN_STORAGE
+      .lock()
+      .ok()
+      .and_then(|storage| storage.list_configs().ok())
+      .unwrap_or_default()
+      .into_iter()
+      .map(|vpn| vpn.id)
+      .collect();
+    let valid_group_ids: HashSet<String> = crate::group_manager::GROUP_MANAGER
+      .lock()
+      .ok()
+      .and_then(|manager| manager.get_all_groups().ok())
+      .unwrap_or_default()
+      .into_iter()
+      .map(|group| group.id)
+      .collect();
+    let valid_extension_group_ids: HashSet<String> = crate::extension_manager::EXTENSION_MANAGER
+      .lock()
+      .ok()
+      .and_then(|manager| manager.list_groups().ok())
+      .unwrap_or_default()
+      .into_iter()
+      .map(|group| group.id)
+      .collect();
+
+    let mut imported_profiles = Vec::new();
+
+    for exported_profile in &manifest.profiles {
+      let metadata_entry = format!("profiles/{}/metadata.json", exported_profile.id);
+      let metadata = Self::read_zip_text_entry(&mut archive, &metadata_entry)?;
+      let mut profile: BrowserProfile = serde_json::from_str(&metadata).map_err(|e| {
+        err_with(
+          "PROFILE_IMPORT_FAILED",
+          &[("detail", format!("Invalid profile metadata: {e}"))],
+        )
+      })?;
+
+      let new_id = uuid::Uuid::new_v4();
+      let (import_name, _) = Self::unique_import_profile_name(&profile.name, &mut used_names);
+      profile.id = new_id;
+      profile.name = import_name;
+      profile.process_id = None;
+      profile.last_launch = None;
+      if profile.host_os.is_none() {
+        profile.host_os = Some(get_host_os());
+      }
+      Self::clear_invalid_profile_references(
+        &mut profile,
+        &valid_proxy_ids,
+        &valid_vpn_ids,
+        &valid_group_ids,
+        &valid_extension_group_ids,
+      );
+
+      let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
+      let profile_data_dir = profile.get_profile_data_path(&profiles_dir);
+      let import_result = (|| -> Result<(), Box<dyn std::error::Error>> {
+        create_dir_all(&profile_uuid_dir)?;
+        if exported_profile.has_profile_data {
+          Self::extract_profile_data_from_zip(
+            &mut archive,
+            &format!("profiles/{}/profile/", exported_profile.id),
+            &profile_data_dir,
+          )?;
+        } else if !profile.ephemeral {
+          create_dir_all(&profile_data_dir)?;
+        }
+        self.save_profile(&profile)?;
+        Ok(())
+      })();
+
+      if let Err(e) = import_result {
+        let _ = fs::remove_dir_all(&profile_uuid_dir);
+        return Err(err_with(
+          "PROFILE_IMPORT_FAILED",
+          &[("detail", e.to_string())],
+        ));
+      }
+
+      imported_profiles.push(profile);
+    }
+
+    if let Err(e) = events::emit_empty("profiles-changed") {
+      log::warn!("Warning: Failed to emit profiles-changed event: {e}");
+    }
+
+    Ok(ImportProfilesResult {
+      imported_count: imported_profiles.len(),
+      profile_names: imported_profiles
+        .into_iter()
+        .map(|profile| profile.name)
+        .collect(),
+    })
+  }
+
+  fn open_profile_export_archive(archive_path: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
+    if archive_path.as_os_str().is_empty() || !archive_path.is_file() {
+      return Err(err_code("INVALID_IMPORT_ARCHIVE"));
+    }
+
+    let file = fs::File::open(archive_path).map_err(|e| {
+      err_with(
+        "PROFILE_IMPORT_FAILED",
+        &[("detail", format!("Failed to open archive: {e}"))],
+      )
+    })?;
+    zip::ZipArchive::new(file).map_err(|_| err_code("INVALID_IMPORT_ARCHIVE"))
+  }
+
+  fn validate_zip_entry_paths(archive: &mut zip::ZipArchive<fs::File>) -> Result<(), String> {
+    for i in 0..archive.len() {
+      let entry = archive
+        .by_index(i)
+        .map_err(|_| err_code("INVALID_IMPORT_ARCHIVE"))?;
+      if entry.enclosed_name().is_none() {
+        return Err(err_code("INVALID_IMPORT_ARCHIVE"));
+      }
+    }
+    Ok(())
+  }
+
+  fn read_profile_export_manifest(
+    archive: &mut zip::ZipArchive<fs::File>,
+  ) -> Result<ExportProfilesManifest, String> {
+    let manifest = Self::read_zip_text_entry(archive, "manifest.json")?;
+    let manifest: ExportProfilesManifest =
+      serde_json::from_str(&manifest).map_err(|_| err_code("INVALID_IMPORT_ARCHIVE"))?;
+    if manifest.schema_version != 1 {
+      return Err(err_code("INVALID_IMPORT_ARCHIVE"));
+    }
+    if manifest.profiles.is_empty() {
+      return Err(err_code("PROFILE_IMPORT_EMPTY"));
+    }
+    Ok(manifest)
+  }
+
+  fn read_zip_text_entry(
+    archive: &mut zip::ZipArchive<fs::File>,
+    name: &str,
+  ) -> Result<String, String> {
+    let mut entry = archive
+      .by_name(name)
+      .map_err(|_| err_code("INVALID_IMPORT_ARCHIVE"))?;
+    let mut contents = String::new();
+    entry
+      .read_to_string(&mut contents)
+      .map_err(|_| err_code("INVALID_IMPORT_ARCHIVE"))?;
+    Ok(contents)
+  }
+
+  fn extract_profile_data_from_zip(
+    archive: &mut zip::ZipArchive<fs::File>,
+    archive_prefix: &str,
+    destination_dir: &Path,
+  ) -> Result<(), Box<dyn std::error::Error>> {
+    create_dir_all(destination_dir)?;
+    let archive_prefix_path = Path::new(archive_prefix);
+
+    for i in 0..archive.len() {
+      let mut entry = archive.by_index(i)?;
+      let entry_name = entry.name().to_string();
+      if !entry_name.starts_with(archive_prefix) {
+        continue;
+      }
+
+      let enclosed = entry
+        .enclosed_name()
+        .ok_or_else(|| format!("ZIP contains an invalid entry path: {}", entry.name()))?;
+      let relative_path = match enclosed.strip_prefix(archive_prefix_path) {
+        Ok(path) if !path.as_os_str().is_empty() => path,
+        _ => continue,
+      };
+      let destination_path = destination_dir.join(relative_path);
+
+      if entry.is_dir() {
+        create_dir_all(&destination_path)?;
+      } else {
+        if let Some(parent) = destination_path.parent() {
+          create_dir_all(parent)?;
+        }
+        let mut outfile = fs::File::create(&destination_path)?;
+        std::io::copy(&mut entry, &mut outfile)?;
+      }
+    }
+
+    Ok(())
+  }
+
+  fn profile_name_set<'a>(names: impl Iterator<Item = &'a str>) -> HashSet<String> {
+    names.map(|name| name.to_lowercase()).collect()
+  }
+
+  fn unique_import_profile_name(
+    original_name: &str,
+    used_names: &mut HashSet<String>,
+  ) -> (String, bool) {
+    let base_name = if original_name.trim().is_empty() {
+      "Imported Profile"
+    } else {
+      original_name.trim()
+    };
+    if used_names.insert(base_name.to_lowercase()) {
+      return (base_name.to_string(), false);
+    }
+
+    let first_candidate = format!("{base_name} (Imported)");
+    if used_names.insert(first_candidate.to_lowercase()) {
+      return (first_candidate, true);
+    }
+
+    for index in 2.. {
+      let candidate = format!("{base_name} (Imported {index})");
+      if used_names.insert(candidate.to_lowercase()) {
+        return (candidate, true);
+      }
+    }
+
+    unreachable!()
+  }
+
+  fn clear_invalid_profile_references(
+    profile: &mut BrowserProfile,
+    valid_proxy_ids: &HashSet<String>,
+    valid_vpn_ids: &HashSet<String>,
+    valid_group_ids: &HashSet<String>,
+    valid_extension_group_ids: &HashSet<String>,
+  ) {
+    if !profile
+      .proxy_id
+      .as_ref()
+      .is_some_and(|id| valid_proxy_ids.contains(id))
+    {
+      profile.proxy_id = None;
+    }
+    if !profile
+      .vpn_id
+      .as_ref()
+      .is_some_and(|id| valid_vpn_ids.contains(id))
+    {
+      profile.vpn_id = None;
+    }
+    if !profile
+      .group_id
+      .as_ref()
+      .is_some_and(|id| valid_group_ids.contains(id))
+    {
+      profile.group_id = None;
+    }
+    if !profile
+      .extension_group_id
+      .as_ref()
+      .is_some_and(|id| valid_extension_group_ids.contains(id))
+    {
+      profile.extension_group_id = None;
+    }
+  }
+
+  fn add_directory_to_zip<W: Write + std::io::Seek>(
+    zip: &mut zip::ZipWriter<W>,
+    root: &Path,
+    current: &Path,
+    archive_prefix: &str,
+    options: zip::write::FileOptions<'_, ()>,
+  ) -> Result<(), Box<dyn std::error::Error>> {
+    for entry in fs::read_dir(current)? {
+      let entry = entry?;
+      let source_path = entry.path();
+      let metadata = fs::symlink_metadata(&source_path)?;
+      if metadata.file_type().is_symlink() {
+        continue;
+      }
+
+      let relative_path = source_path.strip_prefix(root)?;
+      let archive_path = format!(
+        "{}/{}",
+        archive_prefix,
+        relative_path.to_string_lossy().replace('\\', "/")
+      );
+
+      if metadata.is_dir() {
+        zip.add_directory(format!("{archive_path}/"), options)?;
+        Self::add_directory_to_zip(zip, root, &source_path, archive_prefix, options)?;
+      } else if metadata.is_file() {
+        zip.start_file(archive_path, options)?;
+        let bytes = fs::read(&source_path)?;
+        zip.write_all(&bytes)?;
+      }
+    }
+
+    Ok(())
   }
 
   pub fn rename_profile(
@@ -1560,132 +2120,97 @@ impl ProfileManager {
       crate::ephemeral_dirs::get_effective_profile_path(profile, &profiles_dir);
     let profile_path_str = profile_data_path.to_string_lossy();
 
-    // Check if there's a running Camoufox instance for this profile
-    match launcher.find_camoufox_by_profile(&profile_path_str).await {
-      Ok(Some(camoufox_process)) => {
-        // Found a running instance, update profile with process info if changed
-        let profiles_dir = self.get_profiles_dir();
-        let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
-        let metadata_file = profile_uuid_dir.join("metadata.json");
-        let metadata_exists = metadata_file.exists();
-
-        if metadata_exists {
-          // Load latest to avoid overwriting other fields
-          let mut latest: BrowserProfile = match std::fs::read_to_string(&metadata_file)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-          {
-            Some(p) => p,
-            None => profile.clone(),
-          };
-
-          if latest.process_id != camoufox_process.processId {
-            let old_pid = latest.process_id;
-            latest.process_id = camoufox_process.processId;
-            if let Err(e) = self.save_profile(&latest) {
-              log::warn!("Warning: Failed to update Camoufox profile with process info: {e}");
-            }
-            if let (Some(prev), Some(new)) = (old_pid, camoufox_process.processId) {
-              let _ = crate::proxy_manager::PROXY_MANAGER.update_proxy_pid(prev, new);
-            }
-
-            // Emit profile update event to frontend
-            if let Err(e) = events::emit("profile-updated", &latest) {
-              log::warn!("Warning: Failed to emit profile update event: {e}");
-            }
-
-            log::info!(
-              "Camoufox process has started for profile '{}' with PID: {:?}",
-              profile.name,
-              camoufox_process.processId
-            );
-          }
-        }
-        Ok(true)
-      }
-      Ok(None) => {
-        // No running instance found, clear process ID if set and stop proxy
-        if profile.ephemeral {
-          crate::ephemeral_dirs::remove_ephemeral_dir(&profile.id.to_string());
-        }
-
-        let profiles_dir = self.get_profiles_dir();
-        let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
-        let metadata_file = profile_uuid_dir.join("metadata.json");
-        let metadata_exists = metadata_file.exists();
-
-        if metadata_exists {
-          let mut latest: BrowserProfile = match std::fs::read_to_string(&metadata_file)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-          {
-            Some(p) => p,
-            None => profile.clone(),
-          };
-
-          if latest.process_id.is_some() {
-            latest.process_id = None;
-            if let Err(e) = self.save_profile(&latest) {
-              log::warn!("Warning: Failed to clear Camoufox profile process info: {e}");
-            }
-
-            if let Some(updated) = crate::auto_updater::AutoUpdater::instance()
-              .update_profile_to_latest_installed(app_handle, &latest)
-            {
-              latest = updated;
-            }
-
-            if let Err(e) = events::emit("profile-updated", &latest) {
-              log::warn!("Warning: Failed to emit profile update event: {e}");
-            }
-          }
-        }
-        Ok(false)
-      }
+    let is_open = match launcher.is_profile_open(&profile_path_str).await {
+      Ok(is_open) => is_open,
       Err(e) => {
-        // Error checking status, assume not running and clear process ID
-        log::warn!("Warning: Failed to check Camoufox status: {e}");
+        log::warn!(
+          "Warning: Failed to inspect Camoufox page targets for profile {}: {e}",
+          profile.name
+        );
+        profile.process_id.is_some()
+      }
+    };
+
+    let running_instance = if is_open {
+      match launcher.find_camoufox_by_profile(&profile_path_str).await {
+        Ok(Some(camoufox_process)) => Some(camoufox_process),
+        Ok(None) => {
+          log::warn!(
+            "Camoufox browser is open for profile {} but the instance could not be resolved",
+            profile.name
+          );
+          None
+        }
+        Err(e) => {
+          log::warn!(
+            "Warning: Failed to resolve Camoufox instance for profile {}: {e}",
+            profile.name
+          );
+          None
+        }
+      }
+    } else {
+      None
+    };
+
+    let profiles_dir = self.get_profiles_dir();
+    let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
+    let metadata_file = profile_uuid_dir.join("metadata.json");
+    let metadata_exists = metadata_file.exists();
+
+    if metadata_exists {
+      let mut latest: BrowserProfile = match std::fs::read_to_string(&metadata_file)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+      {
+        Some(p) => p,
+        None => profile.clone(),
+      };
+
+      if let Some(camoufox_process) = running_instance {
+        if latest.process_id != camoufox_process.processId {
+          let old_pid = latest.process_id;
+          latest.process_id = camoufox_process.processId;
+          if let Err(e) = self.save_profile(&latest) {
+            log::warn!("Warning: Failed to update Camoufox profile with process info: {e}");
+          }
+          if let (Some(prev), Some(new)) = (old_pid, camoufox_process.processId) {
+            let _ = crate::proxy_manager::PROXY_MANAGER.update_proxy_pid(prev, new);
+          }
+
+          if let Err(e) = events::emit("profile-updated", &latest) {
+            log::warn!("Warning: Failed to emit profile update event: {e}");
+          }
+
+          log::info!(
+            "Camoufox browser is open for profile '{}' with PID: {:?}",
+            profile.name,
+            camoufox_process.processId
+          );
+        }
+      } else if latest.process_id.is_some() {
+        latest.process_id = None;
+        if let Err(e) = self.save_profile(&latest) {
+          log::warn!("Warning: Failed to clear Camoufox profile process info: {e}");
+        }
+
         if profile.ephemeral {
           crate::ephemeral_dirs::remove_ephemeral_dir(&profile.id.to_string());
         }
 
-        let profiles_dir = self.get_profiles_dir();
-        let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
-        let metadata_file = profile_uuid_dir.join("metadata.json");
-        let metadata_exists = metadata_file.exists();
-
-        if metadata_exists {
-          let mut latest: BrowserProfile = match std::fs::read_to_string(&metadata_file)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-          {
-            Some(p) => p,
-            None => profile.clone(),
-          };
-
-          if latest.process_id.is_some() {
-            latest.process_id = None;
-            if let Err(e2) = self.save_profile(&latest) {
-              log::warn!(
-                "Warning: Failed to clear Camoufox profile process info after error: {e2}"
-              );
-            }
-
-            if let Some(updated) = crate::auto_updater::AutoUpdater::instance()
-              .update_profile_to_latest_installed(app_handle, &latest)
-            {
-              latest = updated;
-            }
-
-            // Emit profile update event to frontend
-            if let Err(e3) = events::emit("profile-updated", &latest) {
-              log::warn!("Warning: Failed to emit profile update event: {e3}");
-            }
-          }
+        if let Some(updated) = crate::auto_updater::AutoUpdater::instance()
+          .update_profile_to_latest_installed(app_handle, &latest)
+        {
+          latest = updated;
         }
-        Ok(false)
+
+        if let Err(e) = events::emit("profile-updated", &latest) {
+          log::warn!("Warning: Failed to emit profile update event: {e}");
+        }
       }
     }
+
+    Ok(is_open)
   }
 
   // Check Wayfern status using WayfernManager
@@ -1700,89 +2225,90 @@ impl ProfileManager {
       crate::ephemeral_dirs::get_effective_profile_path(profile, &profiles_dir);
     let profile_path_str = profile_data_path.to_string_lossy();
 
-    // Check if there's a running Wayfern instance for this profile
-    match manager.find_wayfern_by_profile(&profile_path_str).await {
-      Some(wayfern_process) => {
-        // Found a running instance, update profile with process info if changed
-        let profiles_dir = self.get_profiles_dir();
-        let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
-        let metadata_file = profile_uuid_dir.join("metadata.json");
-        let metadata_exists = metadata_file.exists();
-
-        if metadata_exists {
-          // Load latest to avoid overwriting other fields
-          let mut latest: BrowserProfile = match std::fs::read_to_string(&metadata_file)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-          {
-            Some(p) => p,
-            None => profile.clone(),
-          };
-
-          if latest.process_id != wayfern_process.processId {
-            let old_pid = latest.process_id;
-            latest.process_id = wayfern_process.processId;
-            if let Err(e) = self.save_profile(&latest) {
-              log::warn!("Warning: Failed to update Wayfern profile with process info: {e}");
-            }
-            if let (Some(prev), Some(new)) = (old_pid, wayfern_process.processId) {
-              let _ = crate::proxy_manager::PROXY_MANAGER.update_proxy_pid(prev, new);
-            }
-
-            // Emit profile update event to frontend
-            if let Err(e) = events::emit("profile-updated", &latest) {
-              log::warn!("Warning: Failed to emit profile update event: {e}");
-            }
-
-            log::info!(
-              "Wayfern process has started for profile '{}' with PID: {:?}",
-              profile.name,
-              wayfern_process.processId
-            );
-          }
-        }
-        Ok(true)
+    let is_open = match manager.is_profile_open(&profile_path_str).await {
+      Ok(is_open) => is_open,
+      Err(e) => {
+        log::warn!(
+          "Warning: Failed to inspect Wayfern page targets for profile {}: {e}",
+          profile.name
+        );
+        profile.process_id.is_some()
       }
-      None => {
-        // No running instance found, clear process ID if set
+    };
+
+    let running_instance = if is_open {
+      match manager.find_wayfern_by_profile(&profile_path_str).await {
+        Some(wayfern_process) => Some(wayfern_process),
+        None => {
+          log::warn!(
+            "Wayfern browser is open for profile {} but the instance could not be resolved",
+            profile.name
+          );
+          None
+        }
+      }
+    } else {
+      None
+    };
+
+    let profiles_dir = self.get_profiles_dir();
+    let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
+    let metadata_file = profile_uuid_dir.join("metadata.json");
+    let metadata_exists = metadata_file.exists();
+
+    if metadata_exists {
+      let mut latest: BrowserProfile = match std::fs::read_to_string(&metadata_file)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+      {
+        Some(p) => p,
+        None => profile.clone(),
+      };
+
+      if let Some(wayfern_process) = running_instance {
+        if latest.process_id != wayfern_process.processId {
+          let old_pid = latest.process_id;
+          latest.process_id = wayfern_process.processId;
+          if let Err(e) = self.save_profile(&latest) {
+            log::warn!("Warning: Failed to update Wayfern profile with process info: {e}");
+          }
+          if let (Some(prev), Some(new)) = (old_pid, wayfern_process.processId) {
+            let _ = crate::proxy_manager::PROXY_MANAGER.update_proxy_pid(prev, new);
+          }
+
+          if let Err(e) = events::emit("profile-updated", &latest) {
+            log::warn!("Warning: Failed to emit profile update event: {e}");
+          }
+
+          log::info!(
+            "Wayfern browser is open for profile '{}' with PID: {:?}",
+            profile.name,
+            wayfern_process.processId
+          );
+        }
+      } else if latest.process_id.is_some() {
+        latest.process_id = None;
+        if let Err(e) = self.save_profile(&latest) {
+          log::warn!("Warning: Failed to clear Wayfern profile process info: {e}");
+        }
+
         if profile.ephemeral {
           crate::ephemeral_dirs::remove_ephemeral_dir(&profile.id.to_string());
         }
 
-        let profiles_dir = self.get_profiles_dir();
-        let profile_uuid_dir = profiles_dir.join(profile.id.to_string());
-        let metadata_file = profile_uuid_dir.join("metadata.json");
-        let metadata_exists = metadata_file.exists();
-
-        if metadata_exists {
-          let mut latest: BrowserProfile = match std::fs::read_to_string(&metadata_file)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-          {
-            Some(p) => p,
-            None => profile.clone(),
-          };
-
-          if latest.process_id.is_some() {
-            latest.process_id = None;
-            if let Err(e) = self.save_profile(&latest) {
-              log::warn!("Warning: Failed to clear Wayfern profile process info: {e}");
-            }
-
-            if let Some(updated) = crate::auto_updater::AutoUpdater::instance()
-              .update_profile_to_latest_installed(app_handle, &latest)
-            {
-              latest = updated;
-            }
-
-            if let Err(e) = events::emit("profile-updated", &latest) {
-              log::warn!("Warning: Failed to emit profile update event: {e}");
-            }
-          }
+        if let Some(updated) = crate::auto_updater::AutoUpdater::instance()
+          .update_profile_to_latest_installed(app_handle, &latest)
+        {
+          latest = updated;
         }
-        Ok(false)
+
+        if let Err(e) = events::emit("profile-updated", &latest) {
+          log::warn!("Warning: Failed to emit profile update event: {e}");
+        }
       }
     }
+
+    Ok(is_open)
   }
 
   fn get_common_firefox_preferences(&self) -> Vec<String> {
@@ -1996,7 +2522,12 @@ impl ProfileManager {
 mod tests {
   use super::*;
 
+  use std::io::Read;
+  use std::sync::Mutex;
   use tempfile::TempDir;
+  use zip::ZipArchive;
+
+  static TEST_ENV_LOCK: Mutex<()> = Mutex::new(());
 
   fn create_test_profile_manager() -> (&'static ProfileManager, TempDir) {
     let temp_dir = TempDir::new().unwrap();
@@ -2008,6 +2539,119 @@ mod tests {
 
     let profile_manager = ProfileManager::instance();
     (profile_manager, temp_dir)
+  }
+
+  fn create_saved_test_profile(manager: &ProfileManager, name: &str) -> BrowserProfile {
+    let profile = BrowserProfile {
+      id: uuid::Uuid::new_v4(),
+      name: name.to_string(),
+      browser: "camoufox".to_string(),
+      version: "1.0.0".to_string(),
+      release_type: "stable".to_string(),
+      host_os: Some(get_host_os()),
+      ..BrowserProfile::default()
+    };
+    manager.save_profile(&profile).expect("profile should save");
+    profile
+  }
+
+  fn read_zip_entry(path: &Path, name: &str) -> String {
+    let file = fs::File::open(path).expect("zip should open");
+    let mut archive = ZipArchive::new(file).expect("zip should be readable");
+    let mut entry = archive.by_name(name).expect("entry should exist");
+    let mut contents = String::new();
+    entry
+      .read_to_string(&mut contents)
+      .expect("entry should be utf8 text");
+    contents
+  }
+
+  fn write_profile_export_archive(
+    path: &Path,
+    profiles: Vec<(BrowserProfile, Vec<(&'static str, &'static str)>)>,
+  ) {
+    let file = fs::File::create(path).expect("archive should be created");
+    let mut zip = zip::ZipWriter::new(file);
+    let options =
+      zip::write::FileOptions::<()>::default().compression_method(zip::CompressionMethod::Deflated);
+    let manifest_profiles = profiles
+      .iter()
+      .map(|(profile, files)| ExportedProfileManifest {
+        id: profile.id.to_string(),
+        name: profile.name.clone(),
+        browser: profile.browser.clone(),
+        version: profile.version.clone(),
+        has_profile_data: !files.is_empty(),
+        password_protected: profile.password_protected,
+        ephemeral: profile.ephemeral,
+      })
+      .collect();
+    let manifest = ExportProfilesManifest {
+      schema_version: 1,
+      exported_at: 1,
+      app_version: "test".to_string(),
+      profiles: manifest_profiles,
+    };
+
+    zip
+      .start_file("manifest.json", options)
+      .expect("manifest should start");
+    zip
+      .write_all(
+        serde_json::to_string_pretty(&manifest)
+          .expect("manifest should serialize")
+          .as_bytes(),
+      )
+      .expect("manifest should write");
+
+    for (profile, files) in profiles {
+      let root = format!("profiles/{}/", profile.id);
+      zip
+        .add_directory(&root, options)
+        .expect("profile root should write");
+      zip
+        .start_file(format!("{root}metadata.json"), options)
+        .expect("metadata should start");
+      zip
+        .write_all(
+          serde_json::to_string_pretty(&profile)
+            .expect("profile should serialize")
+            .as_bytes(),
+        )
+        .expect("metadata should write");
+
+      if !files.is_empty() {
+        zip
+          .add_directory(format!("{root}profile/"), options)
+          .expect("profile data dir should write");
+      }
+      for (file_name, contents) in files {
+        zip
+          .start_file(format!("{root}profile/{file_name}"), options)
+          .expect("profile data file should start");
+        zip
+          .write_all(contents.as_bytes())
+          .expect("profile data should write");
+      }
+    }
+
+    zip.finish().expect("archive should finish");
+  }
+
+  fn test_export_profile(name: &str) -> BrowserProfile {
+    BrowserProfile {
+      id: uuid::Uuid::new_v4(),
+      name: name.to_string(),
+      browser: "camoufox".to_string(),
+      version: "1.0.0".to_string(),
+      release_type: "stable".to_string(),
+      host_os: None,
+      proxy_id: Some("missing-proxy".to_string()),
+      vpn_id: Some("missing-vpn".to_string()),
+      group_id: Some("missing-group".to_string()),
+      extension_group_id: Some("missing-extension-group".to_string()),
+      ..BrowserProfile::default()
+    }
   }
 
   #[test]
@@ -2022,8 +2666,8 @@ mod tests {
     let profiles_dir = manager.get_profiles_dir();
 
     assert!(
-      profiles_dir.to_string_lossy().contains("DonutBrowser"),
-      "Profiles dir should contain DonutBrowser"
+      profiles_dir.to_string_lossy().contains("DuduBrowser"),
+      "Profiles dir should contain DuduBrowser"
     );
     assert!(
       profiles_dir.to_string_lossy().contains("profiles"),
@@ -2058,8 +2702,8 @@ mod tests {
     let path_str = binaries_dir.to_string_lossy();
 
     assert!(
-      path_str.contains("DonutBrowser"),
-      "Binaries dir should contain DonutBrowser"
+      path_str.contains("DuduBrowser"),
+      "Binaries dir should contain DuduBrowser"
     );
     assert!(
       path_str.contains("binaries"),
@@ -2231,6 +2875,272 @@ mod tests {
     let result_none = super::validate_launch_hook(None).unwrap();
     assert!(result_none.is_none());
   }
+
+  #[test]
+  fn test_export_profiles_writes_metadata_and_profile_files() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let profile = create_saved_test_profile(manager, "Export Me");
+    let data_dir = profile.get_profile_data_path(&manager.get_profiles_dir());
+    fs::create_dir_all(data_dir.join("nested")).expect("profile data dir should be created");
+    fs::write(data_dir.join("nested/file.txt"), "profile data").expect("profile file should write");
+
+    let destination = temp_dir.path().join("profiles.zip");
+    let result = manager
+      .export_profiles(vec![profile.id.to_string()], destination.clone())
+      .expect("export should succeed");
+
+    assert_eq!(result.exported_count, 1);
+    assert_eq!(result.profile_names, vec!["Export Me"]);
+    assert!(destination.exists());
+
+    let manifest = read_zip_entry(&destination, "manifest.json");
+    assert!(manifest.contains("\"schema_version\": 1"));
+    assert!(manifest.contains("\"Export Me\""));
+
+    let exported_data = read_zip_entry(
+      &destination,
+      &format!("profiles/{}/profile/nested/file.txt", profile.id),
+    );
+    assert_eq!(exported_data, "profile data");
+  }
+
+  #[test]
+  fn test_export_profiles_supports_multiple_profiles() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let first = create_saved_test_profile(manager, "First");
+    let second = create_saved_test_profile(manager, "Second");
+
+    let destination = temp_dir.path().join("multi.zip");
+    let result = manager
+      .export_profiles(
+        vec![first.id.to_string(), second.id.to_string()],
+        destination.clone(),
+      )
+      .expect("export should succeed");
+
+    assert_eq!(result.exported_count, 2);
+    let first_metadata = read_zip_entry(
+      &destination,
+      &format!("profiles/{}/metadata.json", first.id),
+    );
+    let second_metadata = read_zip_entry(
+      &destination,
+      &format!("profiles/{}/metadata.json", second.id),
+    );
+    assert!(first_metadata.contains("\"First\""));
+    assert!(second_metadata.contains("\"Second\""));
+  }
+
+  #[test]
+  fn test_export_profiles_supports_missing_profile_data_dir() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let profile = create_saved_test_profile(manager, "Metadata Only");
+
+    let destination = temp_dir.path().join("metadata-only.zip");
+    manager
+      .export_profiles(vec![profile.id.to_string()], destination.clone())
+      .expect("export should succeed");
+
+    let metadata = read_zip_entry(
+      &destination,
+      &format!("profiles/{}/metadata.json", profile.id),
+    );
+    assert!(metadata.contains("\"Metadata Only\""));
+  }
+
+  #[test]
+  fn test_export_profiles_rejects_running_profile() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let mut profile = create_saved_test_profile(manager, "Running");
+    profile.process_id = Some(123);
+    manager.save_profile(&profile).expect("profile should save");
+
+    let destination = temp_dir.path().join("running.zip");
+    let err = manager
+      .export_profiles(vec![profile.id.to_string()], destination)
+      .expect_err("running profile should be rejected");
+    let parsed: serde_json::Value = serde_json::from_str(&err).expect("error must be JSON");
+    assert_eq!(parsed["code"], "PROFILE_RUNNING");
+  }
+
+  #[test]
+  fn test_export_profiles_rejects_invalid_profile_id() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let destination = temp_dir.path().join("invalid.zip");
+    let err = manager
+      .export_profiles(vec!["not-a-uuid".to_string()], destination)
+      .expect_err("invalid profile id should be rejected");
+    let parsed: serde_json::Value = serde_json::from_str(&err).expect("error must be JSON");
+    assert_eq!(parsed["code"], "INVALID_PROFILE_ID");
+  }
+
+  #[test]
+  fn test_export_profiles_rejects_missing_profile_id() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let destination = temp_dir.path().join("missing.zip");
+    let err = manager
+      .export_profiles(vec![uuid::Uuid::new_v4().to_string()], destination)
+      .expect_err("missing profile should be rejected");
+    let parsed: serde_json::Value = serde_json::from_str(&err).expect("error must be JSON");
+    assert_eq!(parsed["code"], "PROFILE_NOT_FOUND");
+  }
+
+  #[test]
+  fn test_inspect_profile_export_previews_auto_renamed_conflicts() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    create_saved_test_profile(manager, "Conflict");
+    let archive_path = temp_dir.path().join("import.zip");
+    write_profile_export_archive(
+      &archive_path,
+      vec![(test_export_profile("Conflict"), vec![])],
+    );
+
+    let preview = manager
+      .inspect_profile_export(archive_path)
+      .expect("preview should succeed");
+
+    assert_eq!(preview.profiles.len(), 1);
+    assert_eq!(preview.profiles[0].name, "Conflict");
+    assert_eq!(preview.profiles[0].import_name, "Conflict (Imported)");
+    assert!(preview.profiles[0].name_conflict);
+  }
+
+  #[test]
+  fn test_import_profiles_restores_metadata_and_profile_files() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let exported = test_export_profile("Imported");
+    let old_id = exported.id;
+    let archive_path = temp_dir.path().join("import.zip");
+    write_profile_export_archive(
+      &archive_path,
+      vec![(exported, vec![("nested/file.txt", "profile data")])],
+    );
+
+    let result = manager
+      .import_profiles(archive_path)
+      .expect("import should succeed");
+
+    assert_eq!(result.imported_count, 1);
+    assert_eq!(result.profile_names, vec!["Imported"]);
+    let profiles = manager.list_profiles().expect("profiles should list");
+    let imported = profiles
+      .iter()
+      .find(|profile| profile.name == "Imported")
+      .expect("imported profile should exist");
+    assert_ne!(imported.id, old_id);
+    assert!(imported.proxy_id.is_none());
+    assert!(imported.vpn_id.is_none());
+    assert!(imported.group_id.is_none());
+    assert!(imported.extension_group_id.is_none());
+    assert_eq!(imported.host_os, Some(get_host_os()));
+
+    let imported_data = fs::read_to_string(
+      imported
+        .get_profile_data_path(&manager.get_profiles_dir())
+        .join("nested/file.txt"),
+    )
+    .expect("profile data should be copied");
+    assert_eq!(imported_data, "profile data");
+  }
+
+  #[test]
+  fn test_import_profiles_auto_renames_duplicates() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    create_saved_test_profile(manager, "Duplicate");
+    let archive_path = temp_dir.path().join("duplicates.zip");
+    write_profile_export_archive(
+      &archive_path,
+      vec![
+        (test_export_profile("Duplicate"), vec![]),
+        (test_export_profile("Duplicate"), vec![]),
+      ],
+    );
+
+    let result = manager
+      .import_profiles(archive_path)
+      .expect("import should succeed");
+
+    assert_eq!(
+      result.profile_names,
+      vec!["Duplicate (Imported)", "Duplicate (Imported 2)"]
+    );
+  }
+
+  #[test]
+  fn test_import_profiles_rejects_missing_manifest() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let archive_path = temp_dir.path().join("invalid.zip");
+    {
+      let file = fs::File::create(&archive_path).expect("archive should create");
+      zip::ZipWriter::new(file)
+        .finish()
+        .expect("archive should finish");
+    }
+
+    let err = manager
+      .inspect_profile_export(archive_path)
+      .expect_err("invalid archive should be rejected");
+    let parsed: serde_json::Value = serde_json::from_str(&err).expect("error must be JSON");
+    assert_eq!(parsed["code"], "INVALID_IMPORT_ARCHIVE");
+  }
+
+  #[test]
+  fn test_import_profiles_rejects_unsupported_schema() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let archive_path = temp_dir.path().join("unsupported.zip");
+    {
+      let file = fs::File::create(&archive_path).expect("archive should create");
+      let mut zip = zip::ZipWriter::new(file);
+      let options = zip::write::FileOptions::<()>::default();
+      zip
+        .start_file("manifest.json", options)
+        .expect("manifest should start");
+      zip
+        .write_all(br#"{"schema_version":99,"exported_at":1,"app_version":"test","profiles":[]}"#)
+        .expect("manifest should write");
+      zip.finish().expect("archive should finish");
+    }
+
+    let err = manager
+      .inspect_profile_export(archive_path)
+      .expect_err("unsupported archive should be rejected");
+    let parsed: serde_json::Value = serde_json::from_str(&err).expect("error must be JSON");
+    assert_eq!(parsed["code"], "INVALID_IMPORT_ARCHIVE");
+  }
+
+  #[test]
+  fn test_import_profiles_rejects_zip_traversal_entries() {
+    let _guard = TEST_ENV_LOCK.lock().unwrap();
+    let (manager, temp_dir) = create_test_profile_manager();
+    let archive_path = temp_dir.path().join("traversal.zip");
+    {
+      let file = fs::File::create(&archive_path).expect("archive should create");
+      let mut zip = zip::ZipWriter::new(file);
+      let options = zip::write::FileOptions::<()>::default();
+      zip
+        .start_file("../outside.txt", options)
+        .expect("entry should start");
+      zip.write_all(b"bad").expect("entry should write");
+      zip.finish().expect("archive should finish");
+    }
+
+    let err = manager
+      .inspect_profile_export(archive_path)
+      .expect_err("traversal archive should be rejected");
+    let parsed: serde_json::Value = serde_json::from_str(&err).expect("error must be JSON");
+    assert_eq!(parsed["code"], "INVALID_IMPORT_ARCHIVE");
+  }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2277,6 +3187,24 @@ pub fn list_browser_profiles() -> Result<Vec<BrowserProfile>, String> {
   profile_manager
     .list_profiles()
     .map_err(|e| format!("Failed to list profiles: {e}"))
+}
+
+#[tauri::command]
+pub fn export_profiles(
+  profile_ids: Vec<String>,
+  destination_path: String,
+) -> Result<ExportProfilesResult, String> {
+  ProfileManager::instance().export_profiles(profile_ids, PathBuf::from(destination_path))
+}
+
+#[tauri::command]
+pub fn inspect_profile_export(archive_path: String) -> Result<ProfileExportPreview, String> {
+  ProfileManager::instance().inspect_profile_export(PathBuf::from(archive_path))
+}
+
+#[tauri::command]
+pub fn import_profiles(archive_path: String) -> Result<ImportProfilesResult, String> {
+  ProfileManager::instance().import_profiles(PathBuf::from(archive_path))
 }
 
 #[tauri::command]
@@ -2427,18 +3355,6 @@ pub async fn create_browser_profile_new(
   dns_blocklist: Option<String>,
   launch_hook: Option<String>,
 ) -> Result<BrowserProfile, String> {
-  let fingerprint_os = camoufox_config
-    .as_ref()
-    .and_then(|c| c.os.as_deref())
-    .or_else(|| wayfern_config.as_ref().and_then(|c| c.os.as_deref()));
-
-  if !crate::cloud_auth::CLOUD_AUTH
-    .is_fingerprint_os_allowed(fingerprint_os)
-    .await
-  {
-    return Err("Fingerprint OS spoofing requires an active Pro subscription".to_string());
-  }
-
   let browser_type =
     BrowserType::from_str(&browser_str).map_err(|e| format!("Invalid browser type: {e}"))?;
   create_browser_profile_with_group(
@@ -2465,21 +3381,6 @@ pub async fn update_camoufox_config(
   profile_id: String,
   config: CamoufoxConfig,
 ) -> Result<(), String> {
-  if config.fingerprint.is_some()
-    && !crate::cloud_auth::CLOUD_AUTH
-      .has_active_paid_subscription()
-      .await
-  {
-    return Err("Fingerprint editing requires an active Pro subscription".to_string());
-  }
-
-  if !crate::cloud_auth::CLOUD_AUTH
-    .is_fingerprint_os_allowed(config.os.as_deref())
-    .await
-  {
-    return Err("Fingerprint OS spoofing requires an active Pro subscription".to_string());
-  }
-
   let profile_manager = ProfileManager::instance();
   profile_manager
     .update_camoufox_config(app_handle, &profile_id, config)
@@ -2493,21 +3394,6 @@ pub async fn update_wayfern_config(
   profile_id: String,
   config: WayfernConfig,
 ) -> Result<(), String> {
-  if config.fingerprint.is_some()
-    && !crate::cloud_auth::CLOUD_AUTH
-      .has_active_paid_subscription()
-      .await
-  {
-    return Err("Fingerprint editing requires an active Pro subscription".to_string());
-  }
-
-  if !crate::cloud_auth::CLOUD_AUTH
-    .is_fingerprint_os_allowed(config.os.as_deref())
-    .await
-  {
-    return Err("Fingerprint OS spoofing requires an active Pro subscription".to_string());
-  }
-
   let profile_manager = ProfileManager::instance();
   profile_manager
     .update_wayfern_config(app_handle, &profile_id, config)

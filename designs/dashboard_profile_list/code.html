@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "primary-fixed-dim": "#a0caff",
+                    "surface-container": "#eeeeee",
+                    "surface": "#f9f9f9",
+                    "on-error": "#ffffff",
+                    "tertiary-fixed-dim": "#c8c6c6",
+                    "on-primary": "#ffffff",
+                    "on-primary-fixed-variant": "#00497e",
+                    "on-tertiary-fixed": "#1b1c1c",
+                    "surface-container-lowest": "#ffffff",
+                    "inverse-surface": "#2f3131",
+                    "on-secondary": "#ffffff",
+                    "on-tertiary-fixed-variant": "#474747",
+                    "on-primary-fixed": "#001c37",
+                    "on-error-container": "#93000a",
+                    "surface-container-low": "#f3f3f3",
+                    "tertiary-container": "#757474",
+                    "surface-tint": "#0061a5",
+                    "on-secondary-fixed": "#291800",
+                    "outline": "#717782",
+                    "on-secondary-fixed-variant": "#633f00",
+                    "background": "#f9f9f9",
+                    "tertiary": "#5c5c5c",
+                    "primary-container": "#2b78bf",
+                    "secondary-container": "#feae2c",
+                    "surface-bright": "#f9f9f9",
+                    "primary": "#005ea1",
+                    "surface-container-high": "#e8e8e8",
+                    "primary-fixed": "#d2e4ff",
+                    "secondary-fixed-dim": "#ffb955",
+                    "on-surface-variant": "#414751",
+                    "secondary": "#835500",
+                    "inverse-primary": "#a0caff",
+                    "surface-dim": "#dadada",
+                    "surface-variant": "#e2e2e2",
+                    "on-primary-container": "#fdfcff",
+                    "inverse-on-surface": "#f0f1f1",
+                    "on-background": "#1a1c1c",
+                    "outline-variant": "#c1c7d2",
+                    "on-surface": "#1a1c1c",
+                    "on-tertiary-container": "#fffcfb",
+                    "on-secondary-container": "#6b4500",
+                    "on-tertiary": "#ffffff",
+                    "surface-container-highest": "#e2e2e2",
+                    "error-container": "#ffdad6",
+                    "secondary-fixed": "#ffddb4",
+                    "error": "#ba1a1a",
+                    "tertiary-fixed": "#e4e2e1"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "container-padding-desktop": "2.5rem",
+                    "container-padding-mobile": "1.25rem",
+                    "gutter": "1.5rem",
+                    "unit": "8px",
+                    "stack-md": "1rem",
+                    "stack-lg": "2rem",
+                    "stack-sm": "0.5rem"
+            },
+            "fontFamily": {
+                    "headline-lg": ["Inter"],
+                    "label-sm": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "headline-md": ["Inter"],
+                    "headline-lg-mobile": ["Inter"],
+                    "display-lg": ["Inter"],
+                    "body-md": ["Inter"],
+                    "label-md": ["Inter"]
+            },
+            "fontSize": {
+                    "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                    "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600"}],
+                    "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                    "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                    "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                    "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                    "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+        .profile-card-shadow {
+            box-shadow: 0px 4px 12px rgba(0,0,0,0.03);
+        }
+        .profile-card-shadow:hover {
+            box-shadow: 0px 8px 24px rgba(0,0,0,0.06);
+        }
+        body {
+            background-color: #f9f9f9;
+            color: #1a1c1c;
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="flex min-h-screen">
+<!-- SideNavBar (Authority: JSON) -->
+<aside class="fixed h-screen w-64 left-0 top-0 bg-surface-container-low flex flex-col py-8 px-4 z-40 border-r border-outline-variant/30">
+<div class="mb-8 px-2">
+<h1 class="font-headline-md text-headline-md font-bold text-primary">Dudu Browser</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant opacity-70">Anti-detect</p>
+</div>
+<nav class="flex-1 space-y-1">
+<!-- Active Tab: Profiles -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary font-bold border-r-4 border-primary bg-primary/5 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="browser_updated">browser_updated</span>
+<span class="font-label-md text-label-md">Profiles</span>
+</a>
+<!-- Inactive Tabs -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-variant/50 transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="language">language</span>
+<span class="font-label-md text-label-md">Proxies</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-variant/50 transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-variant/50 transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="more_horiz">more_horiz</span>
+<span class="font-label-md text-label-md">Advanced</span>
+</a>
+</nav>
+<div class="mt-auto p-4 rounded-xl bg-surface-container flex items-center gap-3">
+<div class="w-10 h-10 rounded-full overflow-hidden bg-primary-fixed border border-primary/10">
+<img alt="User Account" class="w-full h-full object-cover" data-alt="A professional headshot of a smiling person with a clear complexion and friendly expression, set against a neutral, high-key studio background. The lighting is soft and flattering, emphasizing a clean, modern aesthetic that fits a premium SaaS dashboard user profile. The image reflects a trustworthy and professional persona." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB9HZtjPac-hk9k4INE21K1zcKMU05DxL7J4ap1cdUsy5vBzaACNqj8jOvn5w362dkd1JlbdvPtMgijvsYIgeoXGEuINzsuLfdjk8akT2iH1IrP5QCm3XcHB8owg7CuduoIedkf__dUDo-AycURUmt5vrQcHOL1j9AOvjIAPj-G7dvDxCeKF0sDOkT_NbVxgHmOKvZ5-2uAl6r8_ufCF5hSVnP0_1tJFwJ3OOfAp7mEWG9fvkJQ4U3cKDr7z6FV-JWD9LjuKKcZgcSz"/>
+</div>
+<div class="overflow-hidden">
+<p class="font-label-md text-label-md font-bold truncate">Alex Chen</p>
+<p class="text-[10px] text-on-surface-variant uppercase tracking-wider">Premium Plan</p>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 ml-64 flex flex-col">
+<!-- TopNavBar (Authority: JSON) -->
+<header class="flex justify-between items-center h-16 w-full px-container-padding-desktop sticky top-0 z-50 bg-surface shadow-sm">
+<div class="flex items-center flex-1 max-w-xl">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant opacity-60">search</span>
+<input class="w-full pl-10 pr-4 py-2 bg-surface-container-low border-none rounded-lg font-label-md text-label-md focus:ring-2 focus:ring-primary/20 transition-all" placeholder="Search profiles, groups, or proxies..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4 ml-gutter">
+<button class="px-4 py-2 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg">
+                    Help
+                </button>
+<div class="flex gap-2">
+<button class="p-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-full">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button class="p-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-full">
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+</button>
+</div>
+<button class="bg-secondary-container text-on-secondary-container px-6 py-2 rounded-lg font-label-md text-label-md font-bold hover:opacity-90 active:scale-[0.98] transition-all flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">add</span>
+                    Create Profile
+                </button>
+</div>
+</header>
+<!-- Dashboard Content -->
+<div class="p-container-padding-desktop flex-1">
+<!-- Dashboard Header Section -->
+<section class="mb-stack-lg flex justify-between items-end">
+<div>
+<h2 class="font-headline-lg text-headline-lg text-on-surface">Browser Profiles</h2>
+<p class="font-body-md text-body-md text-on-surface-variant opacity-70">Manage your isolated browsing environments securely.</p>
+</div>
+<div class="flex gap-3">
+<div class="flex bg-surface-container rounded-lg p-1">
+<button class="p-2 bg-surface shadow-sm rounded-md text-primary">
+<span class="material-symbols-outlined">grid_view</span>
+</button>
+<button class="p-2 text-on-surface-variant">
+<span class="material-symbols-outlined">list</span>
+</button>
+</div>
+<button class="flex items-center gap-2 px-4 py-2 bg-surface border border-outline-variant/30 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined text-[20px]">filter_list</span>
+                        Filter
+                    </button>
+</div>
+</section>
+<!-- Profiles Grid (Asymmetric/Modern Layout) -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-gutter">
+<!-- Profile Card 1 -->
+<div class="bg-surface border border-outline-variant/30 rounded-xl p-6 profile-card-shadow transition-all group cursor-pointer relative overflow-hidden">
+<div class="absolute top-0 right-0 p-4 opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-on-surface-variant">more_vert</span>
+</div>
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-primary-fixed text-primary rounded-xl">
+<span class="material-symbols-outlined text-[32px]">chrome_reader_mode</span>
+</div>
+<div class="flex items-center gap-2 px-2 py-1 bg-primary/5 text-primary rounded-full">
+<div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+<span class="text-[10px] font-bold uppercase tracking-tighter">Proxy Active</span>
+</div>
+</div>
+<h3 class="font-headline-md text-headline-md mb-1 text-on-surface">FB Ad Account 1</h3>
+<div class="flex flex-wrap gap-2 mb-6">
+<span class="px-3 py-1 bg-surface-container-high rounded-full font-label-sm text-label-sm text-on-surface-variant">Marketing</span>
+<span class="px-3 py-1 bg-surface-container-high rounded-full font-label-sm text-label-sm text-on-surface-variant">Chromium 124</span>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 bg-secondary-container text-on-secondary-container py-3 rounded-lg font-label-md text-label-md font-bold hover:brightness-95 transition-all">
+                            Run Profile
+                        </button>
+<button class="px-4 bg-surface-container rounded-lg text-on-surface-variant hover:bg-surface-variant transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</div>
+</div>
+<!-- Profile Card 2 -->
+<div class="bg-surface border border-outline-variant/30 rounded-xl p-6 profile-card-shadow transition-all group cursor-pointer">
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-tertiary-fixed text-tertiary rounded-xl">
+<span class="material-symbols-outlined text-[32px]" style="font-variation-settings: 'FILL' 1;">public</span>
+</div>
+<div class="flex items-center gap-2 px-2 py-1 bg-error/5 text-error rounded-full">
+<div class="w-2 h-2 rounded-full bg-error"></div>
+<span class="text-[10px] font-bold uppercase tracking-tighter">Proxy Error</span>
+</div>
+</div>
+<h3 class="font-headline-md text-headline-md mb-1 text-on-surface">Amazon Stealth</h3>
+<div class="flex flex-wrap gap-2 mb-6">
+<span class="px-3 py-1 bg-surface-container-high rounded-full font-label-sm text-label-sm text-on-surface-variant">E-commerce</span>
+<span class="px-3 py-1 bg-surface-container-high rounded-full font-label-sm text-label-sm text-on-surface-variant">Firefox 125</span>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 bg-secondary-container text-on-secondary-container py-3 rounded-lg font-label-md text-label-md font-bold hover:brightness-95 transition-all">
+                            Run Profile
+                        </button>
+<button class="px-4 bg-surface-container rounded-lg text-on-surface-variant hover:bg-surface-variant transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</div>
+</div>
+<!-- Profile Card 3 -->
+<div class="bg-surface border border-outline-variant/30 rounded-xl p-6 profile-card-shadow transition-all group cursor-pointer">
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-primary-fixed text-primary rounded-xl">
+<span class="material-symbols-outlined text-[32px]">verified_user</span>
+</div>
+<div class="flex items-center gap-2 px-2 py-1 bg-primary/5 text-primary rounded-full">
+<div class="w-2 h-2 rounded-full bg-green-500"></div>
+<span class="text-[10px] font-bold uppercase tracking-tighter">Proxy Active</span>
+</div>
+</div>
+<h3 class="font-headline-md text-headline-md mb-1 text-on-surface">Twitter Farm 04</h3>
+<div class="flex flex-wrap gap-2 mb-6">
+<span class="px-3 py-1 bg-surface-container-high rounded-full font-label-sm text-label-sm text-on-surface-variant">Social</span>
+<span class="px-3 py-1 bg-surface-container-high rounded-full font-label-sm text-label-sm text-on-surface-variant">Chromium 124</span>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 bg-secondary-container text-on-secondary-container py-3 rounded-lg font-label-md text-label-md font-bold hover:brightness-95 transition-all">
+                            Run Profile
+                        </button>
+<button class="px-4 bg-surface-container rounded-lg text-on-surface-variant hover:bg-surface-variant transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</div>
+</div>
+<!-- Profile Card 4 -->
+<div class="bg-surface border border-outline-variant/30 rounded-xl p-6 profile-card-shadow transition-all group cursor-pointer">
+<div class="flex justify-between items-start mb-4">
+<div class="p-3 bg-primary-fixed text-primary rounded-xl">
+<span class="material-symbols-outlined text-[32px]">shield</span>
+</div>
+<div class="flex items-center gap-2 px-2 py-1 bg-primary/5 text-primary rounded-full">
+<div class="w-2 h-2 rounded-full bg-green-500"></div>
+<span class="text-[10px] font-bold uppercase tracking-tighter">Proxy Active</span>
+</div>
+</div>
+<h3 class="font-headline-md text-headline-md mb-1 text-on-surface">Private Research</h3>
+<div class="flex flex-wrap gap-2 mb-6">
+<span class="px-3 py-1 bg-surface-container-high rounded-full font-label-sm text-label-sm text-on-surface-variant">Security</span>
+<span class="px-3 py-1 bg-surface-container-high rounded-full font-label-sm text-label-sm text-on-surface-variant">Brave 1.6</span>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 bg-secondary-container text-on-secondary-container py-3 rounded-lg font-label-md text-label-md font-bold hover:brightness-95 transition-all">
+                            Run Profile
+                        </button>
+<button class="px-4 bg-surface-container rounded-lg text-on-surface-variant hover:bg-surface-variant transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</div>
+</div>
+<!-- Empty State / Add New -->
+<div class="border-2 border-dashed border-outline-variant/50 rounded-xl p-6 flex flex-col items-center justify-center text-on-surface-variant hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer group h-full">
+<div class="w-16 h-16 rounded-full bg-surface-container-high flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-[32px]">add</span>
+</div>
+<p class="font-label-md text-label-md font-bold">New Environment</p>
+<p class="text-xs opacity-60">Click to start setup</p>
+</div>
+</div>
+<!-- Bento Stats Area (Decorative/Functional) -->
+<div class="mt-stack-lg grid grid-cols-1 md:grid-cols-3 gap-gutter">
+<div class="md:col-span-2 bg-primary text-on-primary p-8 rounded-2xl flex flex-col justify-between overflow-hidden relative">
+<div class="relative z-10">
+<h4 class="font-headline-md text-headline-md mb-2">Usage Insights</h4>
+<p class="font-body-md text-body-md opacity-80 max-w-sm">Your profiles have maintained a 99.8% stealth score over the last 30 days. No fingerprint leaks detected.</p>
+</div>
+<div class="mt-8 flex items-end gap-1 relative z-10">
+<div class="h-12 w-8 bg-white/20 rounded-t-sm"></div>
+<div class="h-16 w-8 bg-white/20 rounded-t-sm"></div>
+<div class="h-24 w-8 bg-white/40 rounded-t-sm"></div>
+<div class="h-20 w-8 bg-white/20 rounded-t-sm"></div>
+<div class="h-32 w-8 bg-white/60 rounded-t-sm"></div>
+<div class="h-28 w-8 bg-white/40 rounded-t-sm"></div>
+<div class="h-40 w-8 bg-white/80 rounded-t-sm"></div>
+</div>
+<!-- Abstract Background Graphic -->
+<div class="absolute -right-16 -bottom-16 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
+</div>
+<div class="bg-surface border border-outline-variant/30 p-8 rounded-2xl flex flex-col items-center text-center">
+<div class="w-20 h-20 bg-secondary-container/20 text-secondary-container flex items-center justify-center rounded-full mb-4">
+<span class="material-symbols-outlined text-[40px]" style="font-variation-settings: 'FILL' 1;">bolt</span>
+</div>
+<h4 class="font-label-md text-label-md font-bold text-on-surface mb-2">Sync Status</h4>
+<p class="text-xs text-on-surface-variant mb-6">Cloud sync is active across 3 devices. All sessions up to date.</p>
+<button class="w-full border border-outline-variant/30 py-2 rounded-lg font-label-md text-label-md hover:bg-surface-container transition-colors">
+                        Manage Sync
+                    </button>
+</div>
+</div>
+</div>
+</main>
+<script>
+        // Micro-interaction for run buttons
+        document.querySelectorAll('button').forEach(button => {
+            button.addEventListener('mousedown', () => {
+                button.classList.add('scale-[0.98]');
+            });
+            button.addEventListener('mouseup', () => {
+                button.classList.remove('scale-[0.98]');
+            });
+            button.addEventListener('mouseleave', () => {
+                button.classList.remove('scale-[0.98]');
+            });
+        });
+
+        // Search bar interaction
+        const searchInput = document.querySelector('input[type="text"]');
+        searchInput.addEventListener('focus', () => {
+            searchInput.parentElement.classList.add('ring-2', 'ring-primary/20');
+        });
+        searchInput.addEventListener('blur', () => {
+            searchInput.parentElement.classList.remove('ring-2', 'ring-primary/20');
+        });
+    </script>
+</body></html>

@@ -17,7 +17,7 @@ env:
 
 jobs:
   security-scan:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     name: Security Vulnerability Scan
     uses: "google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@9a498708959aeaef5ef730655706c5a1df1edbc2" # v2.3.8
     with:
@@ -33,7 +33,7 @@ jobs:
       actions: read
 
   lint-js:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     name: Lint JavaScript/TypeScript
     uses: ./.github/workflows/lint-js.yml
     secrets: inherit
@@ -41,7 +41,7 @@ jobs:
       contents: read
 
   lint-rust:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     name: Lint Rust
     uses: ./.github/workflows/lint-rs.yml
     secrets: inherit
@@ -49,7 +49,7 @@ jobs:
       contents: read
 
   codeql:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     name: CodeQL
     uses: ./.github/workflows/codeql.yml
     secrets: inherit
@@ -60,7 +60,7 @@ jobs:
       actions: read
 
   spellcheck:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     name: Spell Check
     uses: ./.github/workflows/spellcheck.yml
     secrets: inherit
@@ -68,7 +68,7 @@ jobs:
       contents: read
 
   rolling-release:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     needs: [security-scan, lint-js, lint-rust, codeql, spellcheck]
     permissions:
       contents: write
@@ -160,21 +160,21 @@ jobs:
         shell: bash
         working-directory: ./src-tauri
         run: |
-          cargo build --bin donut-proxy --target ${{ matrix.target }} --release
-          cargo build --bin donut-daemon --target ${{ matrix.target }} --release
+          cargo build --bin dudu-proxy --target ${{ matrix.target }} --release
+          cargo build --bin dudu-daemon --target ${{ matrix.target }} --release
 
       - name: Copy sidecar binaries to Tauri binaries
         shell: bash
         run: |
           mkdir -p src-tauri/binaries
           if [[ "${{ matrix.platform }}" == "windows-latest" ]]; then
-            cp src-tauri/target/${{ matrix.target }}/release/donut-proxy.exe src-tauri/binaries/donut-proxy-${{ matrix.target }}.exe
-            cp src-tauri/target/${{ matrix.target }}/release/donut-daemon.exe src-tauri/binaries/donut-daemon-${{ matrix.target }}.exe
+            cp src-tauri/target/${{ matrix.target }}/release/dudu-proxy.exe src-tauri/binaries/dudu-proxy-${{ matrix.target }}.exe
+            cp src-tauri/target/${{ matrix.target }}/release/dudu-daemon.exe src-tauri/binaries/dudu-daemon-${{ matrix.target }}.exe
           else
-            cp src-tauri/target/${{ matrix.target }}/release/donut-proxy src-tauri/binaries/donut-proxy-${{ matrix.target }}
-            cp src-tauri/target/${{ matrix.target }}/release/donut-daemon src-tauri/binaries/donut-daemon-${{ matrix.target }}
-            chmod +x src-tauri/binaries/donut-proxy-${{ matrix.target }}
-            chmod +x src-tauri/binaries/donut-daemon-${{ matrix.target }}
+            cp src-tauri/target/${{ matrix.target }}/release/dudu-proxy src-tauri/binaries/dudu-proxy-${{ matrix.target }}
+            cp src-tauri/target/${{ matrix.target }}/release/dudu-daemon src-tauri/binaries/dudu-daemon-${{ matrix.target }}
+            chmod +x src-tauri/binaries/dudu-proxy-${{ matrix.target }}
+            chmod +x src-tauri/binaries/dudu-daemon-${{ matrix.target }}
           fi
 
       - name: Import Apple certificate
@@ -236,7 +236,7 @@ jobs:
         with:
           projectPath: ./src-tauri
           tagName: "nightly-${{ steps.timestamp.outputs.timestamp }}"
-          releaseName: "Donut Browser Nightly (Build ${{ steps.timestamp.outputs.timestamp }})"
+          releaseName: "Dudu Browser Nightly (Build ${{ steps.timestamp.outputs.timestamp }})"
           releaseBody: "⚠️ **Nightly Release** - This is an automatically generated pre-release build from the latest main branch. Use with caution.\n\nCommit: ${{ github.sha }}\nBuild: ${{ steps.timestamp.outputs.timestamp }}"
           releaseDraft: false
           prerelease: true
@@ -246,12 +246,12 @@ jobs:
         if: matrix.platform == 'windows-latest'
         shell: bash
         run: |
-          PORTABLE_DIR="Donut-Portable"
+          PORTABLE_DIR="Dudu-Portable"
           mkdir -p "$PORTABLE_DIR"
 
-          cp "src-tauri/target/${{ matrix.target }}/release/donutbrowser.exe" "$PORTABLE_DIR/Donut.exe"
-          cp "src-tauri/target/${{ matrix.target }}/release/donut-proxy.exe" "$PORTABLE_DIR/"
-          cp "src-tauri/target/${{ matrix.target }}/release/donut-daemon.exe" "$PORTABLE_DIR/"
+          cp "src-tauri/target/${{ matrix.target }}/release/dudubrowser.exe" "$PORTABLE_DIR/Dudu.exe"
+          cp "src-tauri/target/${{ matrix.target }}/release/dudu-proxy.exe" "$PORTABLE_DIR/"
+          cp "src-tauri/target/${{ matrix.target }}/release/dudu-daemon.exe" "$PORTABLE_DIR/"
 
           if [ -f "src-tauri/target/${{ matrix.target }}/release/WebView2Loader.dll" ]; then
             cp "src-tauri/target/${{ matrix.target }}/release/WebView2Loader.dll" "$PORTABLE_DIR/"
@@ -259,7 +259,7 @@ jobs:
 
           touch "$PORTABLE_DIR/.portable"
 
-          7z a "Donut_x64-portable.zip" "$PORTABLE_DIR"
+          7z a "Dudu_x64-portable.zip" "$PORTABLE_DIR"
 
       - name: Upload portable ZIP to release
         if: matrix.platform == 'windows-latest'
@@ -268,7 +268,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NIGHTLY_TAG: "nightly-${{ steps.timestamp.outputs.timestamp }}"
         run: |
-          gh release upload "$NIGHTLY_TAG" "Donut_x64-portable.zip" --clobber
+          gh release upload "$NIGHTLY_TAG" "Dudu_x64-portable.zip" --clobber
 
       - name: Clean up Apple certificate
         if: matrix.platform == 'macos-latest' && always()
@@ -277,7 +277,7 @@ jobs:
           rm -f $RUNNER_TEMP/build_certificate.p12 || true
 
   update-nightly-release:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     needs: [rolling-release]
     runs-on: ubuntu-latest
     permissions:
@@ -356,15 +356,15 @@ jobs:
 
           # Rename versioned filenames to stable nightly names
           cd "$ASSETS_DIR"
-          for f in Donut_*_aarch64.dmg; do [ -f "$f" ] && mv "$f" Donut_nightly_aarch64.dmg; done
-          for f in Donut_*_x64.dmg; do [ -f "$f" ] && mv "$f" Donut_nightly_x64.dmg; done
-          for f in Donut_*_x64-setup.exe; do [ -f "$f" ] && mv "$f" Donut_nightly_x64-setup.exe; done
-          for f in Donut_*_aarch64.AppImage; do [ -f "$f" ] && mv "$f" Donut_nightly_aarch64.AppImage; done
-          for f in Donut_*_amd64.AppImage; do [ -f "$f" ] && mv "$f" Donut_nightly_amd64.AppImage; done
-          for f in Donut_*_amd64.deb; do [ -f "$f" ] && mv "$f" Donut_nightly_amd64.deb; done
-          for f in Donut_*_arm64.deb; do [ -f "$f" ] && mv "$f" Donut_nightly_arm64.deb; done
-          for f in Donut-*.x86_64.rpm; do [ -f "$f" ] && mv "$f" Donut_nightly_x86_64.rpm; done
-          for f in Donut-*.aarch64.rpm; do [ -f "$f" ] && mv "$f" Donut_nightly_aarch64.rpm; done
+          for f in Dudu_*_aarch64.dmg; do [ -f "$f" ] && mv "$f" Dudu_nightly_aarch64.dmg; done
+          for f in Dudu_*_x64.dmg; do [ -f "$f" ] && mv "$f" Dudu_nightly_x64.dmg; done
+          for f in Dudu_*_x64-setup.exe; do [ -f "$f" ] && mv "$f" Dudu_nightly_x64-setup.exe; done
+          for f in Dudu_*_aarch64.AppImage; do [ -f "$f" ] && mv "$f" Dudu_nightly_aarch64.AppImage; done
+          for f in Dudu_*_amd64.AppImage; do [ -f "$f" ] && mv "$f" Dudu_nightly_amd64.AppImage; done
+          for f in Dudu_*_amd64.deb; do [ -f "$f" ] && mv "$f" Dudu_nightly_amd64.deb; done
+          for f in Dudu_*_arm64.deb; do [ -f "$f" ] && mv "$f" Dudu_nightly_arm64.deb; done
+          for f in Dudu-*.x86_64.rpm; do [ -f "$f" ] && mv "$f" Dudu_nightly_x86_64.rpm; done
+          for f in Dudu-*.aarch64.rpm; do [ -f "$f" ] && mv "$f" Dudu_nightly_aarch64.rpm; done
           cd "$GITHUB_WORKSPACE"
 
           # Delete existing rolling nightly release and tag
@@ -373,15 +373,15 @@ jobs:
 
           # Create new rolling nightly release with all assets
           gh release create nightly \
-            "$ASSETS_DIR"/Donut_nightly_* \
-            "$ASSETS_DIR"/Donut_aarch64.app.tar.gz \
-            "$ASSETS_DIR"/Donut_x64.app.tar.gz \
-            --title "Donut Browser Nightly" \
+            "$ASSETS_DIR"/Dudu_nightly_* \
+            "$ASSETS_DIR"/Dudu_aarch64.app.tar.gz \
+            "$ASSETS_DIR"/Dudu_x64.app.tar.gz \
+            --title "Dudu Browser Nightly" \
             --notes-file /tmp/nightly-notes.md \
             --prerelease
 
   deploy-website:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     needs: [update-nightly-release]
     runs-on: ubuntu-latest
     steps:
@@ -389,7 +389,7 @@ jobs:
         run: curl -fsSL -X POST "${{ secrets.CLOUDFLARE_WEB_DEPLOYMENT_HOOK }}"
 
   notify-discord:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     needs: [update-nightly-release]
     runs-on: ubuntu-latest
     steps:
@@ -402,7 +402,7 @@ jobs:
           COMMIT_URL="https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
 
           PAYLOAD=$(jq -n \
-            --arg title "Donut Browser Nightly (${COMMIT_SHORT})" \
+            --arg title "Dudu Browser Nightly (${COMMIT_SHORT})" \
             --arg url "$RELEASE_URL" \
             --arg commit_url "$COMMIT_URL" \
             --arg commit_short "$COMMIT_SHORT" \
@@ -415,7 +415,7 @@ jobs:
                   { name: "Commit", value: ("[" + $commit_short + "](" + $commit_url + ")"), inline: true },
                   { name: "Download", value: ("[Nightly Release](" + $url + ")"), inline: true }
                 ],
-                footer: { text: "donutbrowser.com" }
+                footer: { text: "dudubrowser.com" }
               }]
             }')
 

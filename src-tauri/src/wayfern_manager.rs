@@ -78,6 +78,10 @@ struct CdpTarget {
   websocket_debugger_url: Option<String>,
 }
 
+fn has_page_targets(targets: &[CdpTarget]) -> bool {
+  targets.iter().any(|target| target.target_type == "page")
+}
+
 impl WayfernManager {
   fn new() -> Self {
     Self {
@@ -175,6 +179,14 @@ impl WayfernManager {
     let resp = self.http_client.get(&url).send().await?;
     let targets: Vec<CdpTarget> = resp.json().await?;
     Ok(targets)
+  }
+
+  async fn has_open_page_targets(
+    &self,
+    port: u16,
+  ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+    let targets = self.get_cdp_targets(port).await?;
+    Ok(has_page_targets(&targets))
   }
 
   async fn send_cdp_command(
@@ -634,18 +646,8 @@ impl WayfernManager {
     }
 
     let mut wayfern_token = crate::cloud_auth::CLOUD_AUTH.get_wayfern_token().await;
-    if wayfern_token.is_none()
-      && crate::cloud_auth::CLOUD_AUTH
-        .has_active_paid_subscription()
-        .await
-    {
-      // Brief wait for the background token fetch — when the API is healthy
-      // the token usually lands in well under a second. If api.donutbrowser.com
-      // is unreachable we don't want to gate the whole launch on it; the
-      // browser still works without the token (cross-OS fingerprinting just
-      // won't be enabled for this session, and the next launch will pick it
-      // up once the token arrives).
-      log::info!("Wayfern token not ready for paid user, waiting briefly...");
+    if wayfern_token.is_none() {
+      log::info!("Wayfern token not ready, waiting briefly...");
       for _ in 0..3 {
         tokio::time::sleep(Duration::from_secs(1)).await;
         wayfern_token = crate::cloud_auth::CLOUD_AUTH.get_wayfern_token().await;
@@ -655,7 +657,7 @@ impl WayfernManager {
       }
       if wayfern_token.is_none() {
         log::warn!(
-          "Wayfern token still unavailable after wait; launching without it (api.donutbrowser.com may be unreachable)"
+          "Wayfern token still unavailable after wait; launching without it (api.dudubrowser.com may be unreachable)"
         );
       }
     }
@@ -1038,6 +1040,56 @@ impl WayfernManager {
     None
   }
 
+  pub async fn is_profile_open(
+    &self,
+    profile_path: &str,
+  ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+    use sysinfo::{ProcessRefreshKind, RefreshKind, System};
+
+    let target_path = std::path::Path::new(profile_path)
+      .canonicalize()
+      .unwrap_or_else(|_| std::path::Path::new(profile_path).to_path_buf());
+
+    {
+      let inner = self.inner.lock().await;
+      for instance in inner.instances.values() {
+        if let Some(instance_profile_path) = &instance.profile_path {
+          let instance_path = std::path::Path::new(instance_profile_path)
+            .canonicalize()
+            .unwrap_or_else(|_| std::path::Path::new(instance_profile_path).to_path_buf());
+
+          if instance_path == target_path {
+            if let Some(pid) = instance.process_id {
+              let system = System::new_with_specifics(
+                RefreshKind::nothing().with_processes(ProcessRefreshKind::everything()),
+              );
+              if system.process(sysinfo::Pid::from_u32(pid)).is_some() {
+                if let Some(cdp_port) = instance.cdp_port {
+                  return self.has_open_page_targets(cdp_port).await;
+                }
+                return Ok(true);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if let Some((pid, _, cdp_port)) = Self::find_wayfern_process_by_profile(&target_path) {
+      let system = System::new_with_specifics(
+        RefreshKind::nothing().with_processes(ProcessRefreshKind::everything()),
+      );
+      if system.process(sysinfo::Pid::from_u32(pid)).is_some() {
+        if let Some(port) = cdp_port {
+          return self.has_open_page_targets(port).await;
+        }
+        return Ok(true);
+      }
+    }
+
+    Ok(false)
+  }
+
   /// Scan system processes to find a Wayfern/Chromium process using a specific profile path
   fn find_wayfern_process_by_profile(
     target_path: &std::path::Path,
@@ -1162,6 +1214,34 @@ impl WayfernManager {
       log::info!("Cleaning up dead Wayfern instance: {id}");
       inner.instances.remove(&id);
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn test_has_page_targets() {
+    let targets = vec![
+      CdpTarget {
+        target_type: "browser".to_string(),
+        websocket_debugger_url: None,
+      },
+      CdpTarget {
+        target_type: "page".to_string(),
+        websocket_debugger_url: Some("ws://127.0.0.1/devtools/page/1".to_string()),
+      },
+    ];
+
+    assert!(has_page_targets(&targets));
+
+    let targets = vec![CdpTarget {
+      target_type: "browser".to_string(),
+      websocket_debugger_url: None,
+    }];
+
+    assert!(!has_page_targets(&targets));
   }
 }
 

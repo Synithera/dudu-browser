@@ -36,16 +36,9 @@ export function ProfileSyncDialog({
 }: ProfileSyncDialogProps) {
   const { t } = useTranslation();
   const { user: cloudUser } = useCloudAuth();
-  const isCloudSyncEligible =
-    cloudUser != null &&
-    cloudUser.plan !== "free" &&
-    (cloudUser.subscriptionStatus === "active" ||
-      cloudUser.planPeriod === "lifetime");
-  // Encryption available to everyone except team members who aren't owners
-  const canUseEncryption =
-    cloudUser == null ||
-    cloudUser.plan !== "team" ||
-    cloudUser.teamRole === "owner";
+  const isCloudSyncEligible = cloudUser != null;
+  // Encryption available to everyone
+  const canUseEncryption = true;
   const [isSaving, setIsSaving] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMode, setSyncMode] = useState<SyncMode>(
@@ -132,15 +125,7 @@ export function ProfileSyncDialog({
         setIsSaving(false);
       }
     },
-    [
-      profile,
-      hasConfig,
-      hasE2ePassword,
-      canUseEncryption,
-      onSyncConfigOpen,
-      onClose,
-      t,
-    ],
+    [profile, hasConfig, hasE2ePassword, onSyncConfigOpen, onClose, t],
   );
 
   const handleSyncNow = useCallback(async () => {

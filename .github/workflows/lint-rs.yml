@@ -87,8 +87,8 @@ jobs:
         shell: bash
         working-directory: ./src-tauri
         run: |
-          cargo build --bin donut-proxy --release
-          cargo build --bin donut-daemon --release
+          cargo build --bin dudu-proxy --release
+          cargo build --bin dudu-daemon --release
 
       - name: Copy sidecar binaries to Tauri binaries
         shell: bash
@@ -96,13 +96,13 @@ jobs:
           mkdir -p src-tauri/binaries
           HOST_TARGET="${{ steps.host_target.outputs.target }}"
           if [[ "$HOST_TARGET" == *"windows"* ]]; then
-            cp src-tauri/target/release/donut-proxy.exe src-tauri/binaries/donut-proxy-${HOST_TARGET}.exe
-            cp src-tauri/target/release/donut-daemon.exe src-tauri/binaries/donut-daemon-${HOST_TARGET}.exe
+            cp src-tauri/target/release/dudu-proxy.exe src-tauri/binaries/dudu-proxy-${HOST_TARGET}.exe
+            cp src-tauri/target/release/dudu-daemon.exe src-tauri/binaries/dudu-daemon-${HOST_TARGET}.exe
           else
-            cp src-tauri/target/release/donut-proxy src-tauri/binaries/donut-proxy-${HOST_TARGET}
-            cp src-tauri/target/release/donut-daemon src-tauri/binaries/donut-daemon-${HOST_TARGET}
-            chmod +x src-tauri/binaries/donut-proxy-${HOST_TARGET}
-            chmod +x src-tauri/binaries/donut-daemon-${HOST_TARGET}
+            cp src-tauri/target/release/dudu-proxy src-tauri/binaries/dudu-proxy-${HOST_TARGET}
+            cp src-tauri/target/release/dudu-daemon src-tauri/binaries/dudu-daemon-${HOST_TARGET}
+            chmod +x src-tauri/binaries/dudu-proxy-${HOST_TARGET}
+            chmod +x src-tauri/binaries/dudu-daemon-${HOST_TARGET}
           fi
 
       - name: Run rustfmt check

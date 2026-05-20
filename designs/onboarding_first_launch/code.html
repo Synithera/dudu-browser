@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Welcome to Dudu Browser</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary-fixed-dim": "#a0caff",
+                        "surface-container": "#eeeeee",
+                        "surface": "#f9f9f9",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed-dim": "#c8c6c6",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed-variant": "#00497e",
+                        "on-tertiary-fixed": "#1b1c1c",
+                        "surface-container-lowest": "#ffffff",
+                        "inverse-surface": "#2f3131",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#474747",
+                        "on-primary-fixed": "#001c37",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f3f3f3",
+                        "tertiary-container": "#757474",
+                        "surface-tint": "#0061a5",
+                        "on-secondary-fixed": "#291800",
+                        "outline": "#717782",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "background": "#f9f9f9",
+                        "tertiary": "#5c5c5c",
+                        "primary-container": "#2b78bf",
+                        "secondary-container": "#feae2c",
+                        "surface-bright": "#f9f9f9",
+                        "primary": "#005ea1",
+                        "surface-container-high": "#e8e8e8",
+                        "primary-fixed": "#d2e4ff",
+                        "secondary-fixed-dim": "#ffb955",
+                        "on-surface-variant": "#414751",
+                        "secondary": "#835500",
+                        "inverse-primary": "#a0caff",
+                        "surface-dim": "#dadada",
+                        "surface-variant": "#e2e2e2",
+                        "on-primary-container": "#fdfcff",
+                        "inverse-on-surface": "#f0f1f1",
+                        "on-background": "#1a1c1c",
+                        "outline-variant": "#c1c7d2",
+                        "on-surface": "#1a1c1c",
+                        "on-tertiary-container": "#fffcfb",
+                        "on-secondary-container": "#6b4500",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e2e2e2",
+                        "error-container": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed": "#e4e2e1"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding-desktop": "2.5rem",
+                        "container-padding-mobile": "1.25rem",
+                        "gutter": "1.5rem",
+                        "unit": "8px",
+                        "stack-md": "1rem",
+                        "stack-lg": "2rem",
+                        "stack-sm": "0.5rem"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .fade-in-up {
+            animation: fadeInUp 0.8s ease-out forwards;
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .bg-mesh {
+            background-color: #f9f9f9;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(0, 94, 161, 0.05) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(254, 174, 44, 0.05) 0px, transparent 50%);
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md overflow-hidden bg-mesh h-screen flex flex-col items-center justify-center p-container-padding-mobile md:p-container-padding-desktop">
+<main class="max-w-4xl w-full flex flex-col items-center text-center space-y-stack-lg">
+<!-- Brand Logo Floating Top -->
+<div class="absolute top-8 left-8 flex items-center gap-2 opacity-80">
+<span class="material-symbols-outlined text-primary text-[32px]">browser_updated</span>
+<span class="font-headline-md text-headline-md font-bold text-primary tracking-tight">Dudu Browser</span>
+</div>
+<!-- Illustration Section -->
+<div class="relative w-full flex justify-center fade-in-up" style="animation-delay: 0.1s;">
+<div class="relative w-64 h-64 md:w-80 md:h-80 rounded-full bg-white shadow-sm border border-outline-variant flex items-center justify-center">
+<div class="absolute inset-0 rounded-full bg-gradient-to-tr from-primary/5 to-secondary-container/10 blur-2xl"></div>
+<img alt="Privacy Illustration" class="w-48 h-48 md:w-64 md:h-64 object-contain relative z-10" data-alt="A high-quality 3D digital illustration of a sleek, transparent glass shield protecting multiple colorful floating browser tabs in a bright, minimalist environment. The scene is illuminated by soft, natural morning light, emphasizing a clean light-mode aesthetic. The color palette features soft primary blues and warm orange accents against a pristine white background, evoking a sense of security, modern technology, and user-friendly software design." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDiTmytQJG3WHQdLUcHQe_46VoVa7WO5pS2dC6GdnIawyPXS0AFMhszMJPF_Doz8bVpGmXyyrB1yYEP0u4AyiKo9CGg96aGMf0VCHr_G7RFIZ2MGM4445I4FANFlB1V81gPgVmKct5klvz_KS2l6QvsDCS5yQCt_4OupJJH_-0PpaSTMa2l6DL7r5mvBsMdBfLknbse-mlRXUPk3hkXrtGePsxVfFdcvCzGvCfAT474ApK4jb9SjOHKc_Jc7DrWynwLwXe3sj9fZpzV"/>
+</div>
+<!-- Floating Decorative Elements -->
+<div class="absolute -top-4 -right-4 bg-white p-3 rounded-xl shadow-sm border border-outline-variant animate-bounce" style="animation-duration: 4s;">
+<span class="material-symbols-outlined text-secondary-container">fingerprint</span>
+</div>
+<div class="absolute bottom-8 -left-8 bg-white p-3 rounded-xl shadow-sm border border-outline-variant animate-bounce" style="animation-delay: 1s; animation-duration: 5s;">
+<span class="material-symbols-outlined text-primary-container">encrypted</span>
+</div>
+</div>
+<!-- Text Content -->
+<div class="space-y-stack-sm max-w-2xl fade-in-up" style="animation-delay: 0.3s;">
+<h1 class="font-display-lg text-display-lg text-on-surface">Welcome to Dudu Browser</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant px-4">
+                The simplest way to manage multiple online identities safely. Create isolated browser profiles with unique digital fingerprints in just one click.
+            </p>
+</div>
+<!-- Actions -->
+<div class="flex flex-col sm:flex-row items-center gap-stack-md fade-in-up" style="animation-delay: 0.5s;">
+<button class="group relative overflow-hidden bg-primary text-on-primary px-8 py-4 rounded-lg font-label-md text-label-md shadow-sm hover:shadow-md transition-all duration-300 active:scale-[0.98] w-full sm:w-auto" onclick="handleStart()">
+<span class="relative z-10 flex items-center justify-center gap-2">
+                    Get Started
+                    <span class="material-symbols-outlined group-hover:translate-x-1 transition-transform">arrow_forward</span>
+</span>
+<div class="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+</button>
+<a class="text-primary font-label-md text-label-md hover:underline decoration-2 underline-offset-4 flex items-center gap-1 transition-all" href="#">
+                Learn More
+                <span class="material-symbols-outlined text-[18px]">open_in_new</span>
+</a>
+</div>
+<!-- Trust Indicators -->
+<div class="pt-stack-lg border-t border-outline-variant/30 flex flex-wrap justify-center gap-8 fade-in-up opacity-60" style="animation-delay: 0.7s;">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">security</span>
+<span class="font-label-sm text-label-sm">End-to-end Encrypted</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">visibility_off</span>
+<span class="font-label-sm text-label-sm">Anti-Fingerprinting</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">cloud_done</span>
+<span class="font-label-sm text-label-sm">Secure Sync</span>
+</div>
+</div>
+</main>
+<!-- Success Feedback (Hidden by default) -->
+<div class="fixed inset-0 bg-surface/90 backdrop-blur-md flex items-center justify-center z-[100] opacity-0 pointer-events-none transition-opacity duration-500" id="success-overlay">
+<div class="text-center space-y-stack-md">
+<div class="w-20 h-20 bg-primary-container text-on-primary-container rounded-full flex items-center justify-center mx-auto mb-4">
+<span class="material-symbols-outlined text-[40px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<h2 class="font-headline-lg text-headline-lg">Preparing your workspace...</h2>
+<p class="text-on-surface-variant">Setting up secure encryption modules.</p>
+</div>
+</div>
+<script>
+        function handleStart() {
+            const overlay = document.getElementById('success-overlay');
+            overlay.classList.remove('pointer-events-none', 'opacity-0');
+            overlay.classList.add('opacity-100');
+            
+            // Artificial delay for atmospheric effect
+            setTimeout(() => {
+                window.location.href = '#create-profile'; // Logical next step
+                console.log('Redirecting to first profile creation...');
+            }, 2000);
+        }
+
+        // Add a subtle parallax effect to the decorative icons
+        document.addEventListener('mousemove', (e) => {
+            const amount = 20;
+            const x = (e.clientX - window.innerWidth / 2) / amount;
+            const y = (e.clientY - window.innerHeight / 2) / amount;
+            
+            const icons = document.querySelectorAll('.animate-bounce');
+            icons.forEach(icon => {
+                icon.style.transform = `translate(${x}px, ${y}px)`;
+            });
+        });
+    </script>
+</body></html>

@@ -36,7 +36,7 @@ pub struct McpTool {
 /// JavaScript executed in the target page to enumerate visible interactive
 /// elements. Returns a JSON string `{elements, count, truncated}` where
 /// `elements` is the newline-joined labeled list. Live references are stashed
-/// on `window.__donut_interactive` so subsequent `click_by_index` /
+/// on `window.__dudu_interactive` so subsequent `click_by_index` /
 /// `type_by_index` calls can resolve `index → Element` without round-tripping
 /// a selector. `__MAX_CHARS__` is substituted at call time.
 const INTERACTIVE_ELEMENTS_JS: &str = r#"(() => {
@@ -71,7 +71,7 @@ const INTERACTIVE_ELEMENTS_JS: &str = r#"(() => {
     interactive.push(el);
     lines.push(line);
   }
-  window.__donut_interactive = interactive;
+  window.__dudu_interactive = interactive;
   return JSON.stringify({ elements: lines.join('\n'), count: interactive.length, truncated: truncated });
 })()"#;
 
@@ -85,7 +85,7 @@ pub struct McpRequest {
 }
 
 const PROTOCOL_VERSION: &str = "2025-11-25";
-const SERVER_NAME: &str = "donut-browser";
+const SERVER_NAME: &str = "dudu-browser";
 const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Serialize)]
@@ -152,24 +152,7 @@ impl McpServer {
     self.is_running.load(Ordering::SeqCst)
   }
 
-  async fn require_paid_subscription(feature: &str) -> Result<(), McpError> {
-    if !CLOUD_AUTH.has_active_paid_subscription().await {
-      // Log the failed gate so customer logs explain why an MCP tool returned
-      // an error. Include enough state (logged-in vs not, plan, status) for
-      // support to diagnose without leaking secrets.
-      let summary = match CLOUD_AUTH.get_user().await {
-        Some(state) => format!(
-          "logged_in=true plan={} status={} period={:?}",
-          state.user.plan, state.user.subscription_status, state.user.plan_period,
-        ),
-        None => "logged_in=false".to_string(),
-      };
-      log::warn!("[mcp] Rejected '{feature}' — paid subscription gate failed ({summary})");
-      return Err(McpError {
-        code: -32000,
-        message: format!("{feature} requires an active paid subscription"),
-      });
-    }
+  async fn require_paid_subscription(_feature: &str) -> Result<(), McpError> {
     Ok(())
   }
 
@@ -1005,7 +988,7 @@ impl McpServer {
       McpTool {
         name: "update_profile_fingerprint".to_string(),
         description:
-          "Update the fingerprint configuration for a Wayfern or Camoufox profile. Requires an active Pro subscription."
+          "Update the fingerprint configuration for a Wayfern or Camoufox profile."
             .to_string(),
         input_schema: serde_json::json!({
           "type": "object",
@@ -1084,7 +1067,7 @@ impl McpServer {
       },
       McpTool {
         name: "list_extensions".to_string(),
-        description: "List all managed browser extensions. Requires Pro subscription.".to_string(),
+        description: "List all managed browser extensions.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {},
@@ -1093,7 +1076,7 @@ impl McpServer {
       },
       McpTool {
         name: "list_extension_groups".to_string(),
-        description: "List all extension groups. Requires Pro subscription.".to_string(),
+        description: "List all extension groups.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {},
@@ -1102,7 +1085,7 @@ impl McpServer {
       },
       McpTool {
         name: "create_extension_group".to_string(),
-        description: "Create a new extension group. Requires Pro subscription.".to_string(),
+        description: "Create a new extension group.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -1113,7 +1096,7 @@ impl McpServer {
       },
       McpTool {
         name: "delete_extension".to_string(),
-        description: "Delete a managed extension. Requires Pro subscription.".to_string(),
+        description: "Delete a managed extension.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -1505,7 +1488,7 @@ impl McpServer {
         "name": SERVER_NAME,
         "version": SERVER_VERSION,
       },
-      "instructions": "Donut Browser MCP server. Use tools/list to discover available browser automation tools."
+      "instructions": "Dudu Browser MCP server. Use tools/list to discover available browser automation tools."
     });
 
     log::info!("[mcp] New session initialized: {}", session_id);
@@ -4531,7 +4514,7 @@ impl McpServer {
 
     // Walk the DOM for visible, non-disabled interactive elements, label them
     // with a zero-based index, and cache the live references on
-    // `window.__donut_interactive` so click_by_index / type_by_index can
+    // `window.__dudu_interactive` so click_by_index / type_by_index can
     // resolve the index → Element without round-tripping a selector.
     let js = INTERACTIVE_ELEMENTS_JS.replace("__MAX_CHARS__", &max_chars.to_string());
 
@@ -4616,7 +4599,7 @@ impl McpServer {
 
     let js = format!(
       r#"(() => {{
-        const arr = window.__donut_interactive;
+        const arr = window.__dudu_interactive;
         if (!arr || !arr[{index}]) throw new Error('No element at index {index}. Call get_interactive_elements first or after navigation.');
         const el = arr[{index}];
         el.scrollIntoView({{block: 'center'}});
@@ -4702,7 +4685,7 @@ impl McpServer {
     let focus_js = if clear_first {
       format!(
         r#"(() => {{
-          const arr = window.__donut_interactive;
+          const arr = window.__dudu_interactive;
           if (!arr || !arr[{index}]) throw new Error('No element at index {index}. Call get_interactive_elements first or after navigation.');
           const el = arr[{index}];
           el.scrollIntoView({{block: 'center'}});
@@ -4715,7 +4698,7 @@ impl McpServer {
     } else {
       format!(
         r#"(() => {{
-          const arr = window.__donut_interactive;
+          const arr = window.__dudu_interactive;
           if (!arr || !arr[{index}]) throw new Error('No element at index {index}. Call get_interactive_elements first or after navigation.');
           const el = arr[{index}];
           el.scrollIntoView({{block: 'center'}});

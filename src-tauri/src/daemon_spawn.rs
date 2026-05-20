@@ -91,7 +91,7 @@ fn get_daemon_path() -> Option<PathBuf> {
   // First try to find the daemon binary next to the current executable
   if let Ok(current_exe) = std::env::current_exe() {
     if let Some(exe_dir) = current_exe.parent() {
-      let daemon_path = exe_dir.join("donut-daemon");
+      let daemon_path = exe_dir.join("dudu-daemon");
       if daemon_path.exists() {
         return Some(daemon_path);
       }
@@ -100,9 +100,9 @@ fn get_daemon_path() -> Option<PathBuf> {
 
   // Try common installation paths
   let paths = [
-    PathBuf::from("/Applications/Donut Browser.app/Contents/MacOS/donut-daemon"),
+    PathBuf::from("/Applications/Dudu Browser.app/Contents/MacOS/dudu-daemon"),
     dirs::home_dir()
-      .map(|h| h.join("Applications/Donut Browser.app/Contents/MacOS/donut-daemon"))
+      .map(|h| h.join("Applications/Dudu Browser.app/Contents/MacOS/dudu-daemon"))
       .unwrap_or_default(),
   ];
   paths.into_iter().find(|path| path.exists())
@@ -116,9 +116,9 @@ fn get_daemon_path() -> Option<PathBuf> {
 
     // Check for daemon binary in same directory
     #[cfg(target_os = "windows")]
-    let daemon_name = "donut-daemon.exe";
+    let daemon_name = "dudu-daemon.exe";
     #[cfg(target_os = "linux")]
-    let daemon_name = "donut-daemon";
+    let daemon_name = "dudu-daemon";
 
     let daemon_path = exe_dir.join(daemon_name);
     if daemon_path.exists() {
@@ -132,7 +132,7 @@ fn get_daemon_path() -> Option<PathBuf> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x08000000;
     if let Ok(output) = Command::new("where")
-      .arg("donut-daemon")
+      .arg("dudu-daemon")
       .creation_flags(CREATE_NO_WINDOW)
       .output()
     {
@@ -146,7 +146,7 @@ fn get_daemon_path() -> Option<PathBuf> {
 
   #[cfg(target_os = "linux")]
   {
-    if let Ok(output) = Command::new("which").arg("donut-daemon").output() {
+    if let Ok(output) = Command::new("which").arg("dudu-daemon").output() {
       if output.status.success() {
         let path = String::from_utf8_lossy(&output.stdout);
         let path = path.trim();

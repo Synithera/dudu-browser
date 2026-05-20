@@ -18,7 +18,7 @@ permissions:
 jobs:
   publish-repos:
     if: >
-      github.repository == 'zhom/donutbrowser' &&
+      github.repository == 'zhom/dudubrowser' &&
       (github.event_name == 'workflow_dispatch' ||
        github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
@@ -118,8 +118,8 @@ jobs:
 
           # Generate Release file
           {
-            echo "Origin: Donut Browser"
-            echo "Label: Donut Browser"
+            echo "Origin: Dudu Browser"
+            echo "Label: Dudu Browser"
             echo "Suite: stable"
             echo "Codename: stable"
             echo "Architectures: amd64 arm64"

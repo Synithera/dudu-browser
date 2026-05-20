@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Review &amp; Launch - Dudu Browser</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .fill-icon {
+            font-variation-settings: 'FILL' 1;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f9f9f9;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(8px);
+            border: 1px solid #EEEEEE;
+        }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .float-animation {
+            animation: float 4s ease-in-out infinite;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary-fixed-dim": "#a0caff",
+                        "surface-container": "#eeeeee",
+                        "surface": "#f9f9f9",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed-dim": "#c8c6c6",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed-variant": "#00497e",
+                        "on-tertiary-fixed": "#1b1c1c",
+                        "surface-container-lowest": "#ffffff",
+                        "inverse-surface": "#2f3131",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#474747",
+                        "on-primary-fixed": "#001c37",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f3f3f3",
+                        "tertiary-container": "#757474",
+                        "surface-tint": "#0061a5",
+                        "on-secondary-fixed": "#291800",
+                        "outline": "#717782",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "background": "#f9f9f9",
+                        "tertiary": "#5c5c5c",
+                        "primary-container": "#2b78bf",
+                        "secondary-container": "#feae2c",
+                        "surface-bright": "#f9f9f9",
+                        "primary": "#005ea1",
+                        "surface-container-high": "#e8e8e8",
+                        "primary-fixed": "#d2e4ff",
+                        "secondary-fixed-dim": "#ffb955",
+                        "on-surface-variant": "#414751",
+                        "secondary": "#835500",
+                        "inverse-primary": "#a0caff",
+                        "surface-dim": "#dadada",
+                        "surface-variant": "#e2e2e2",
+                        "on-primary-container": "#fdfcff",
+                        "inverse-on-surface": "#f0f1f1",
+                        "on-background": "#1a1c1c",
+                        "outline-variant": "#c1c7d2",
+                        "on-surface": "#1a1c1c",
+                        "on-tertiary-container": "#fffcfb",
+                        "on-secondary-container": "#6b4500",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e2e2e2",
+                        "error-container": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed": "#e4e2e1"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding-desktop": "2.5rem",
+                        "container-padding-mobile": "1.25rem",
+                        "gutter": "1.5rem",
+                        "unit": "8px",
+                        "stack-md": "1rem",
+                        "stack-lg": "2rem",
+                        "stack-sm": "0.5rem"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}]
+                    }
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-background text-on-surface">
+<!-- TopNavBar (Shell Component) -->
+<header class="flex justify-between items-center h-16 w-full px-container-padding-desktop sticky top-0 z-50 bg-surface shadow-sm dark:shadow-none">
+<div class="flex items-center gap-4">
+<span class="font-headline-md text-headline-md font-bold text-primary">Dudu Browser</span>
+<div class="hidden md:flex items-center bg-surface-container-low px-4 py-2 rounded-full border border-outline-variant">
+<span class="material-symbols-outlined text-on-surface-variant mr-2">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-label-md font-label-md text-on-surface w-64" placeholder="Search profiles..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-stack-md">
+<button class="flex items-center gap-2 px-4 py-2 text-on-surface-variant font-label-md hover:bg-surface-container-high rounded-lg transition-colors">
+<span class="material-symbols-outlined">help</span>
+                Help
+            </button>
+<div class="flex items-center gap-3">
+<button class="p-2 text-on-surface-variant hover:bg-surface-container-high rounded-full relative">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-1 right-1 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<div class="w-8 h-8 rounded-full overflow-hidden border border-outline-variant">
+<img alt="User Profile" data-alt="A professional headshot of a friendly user for a profile avatar. The person has a warm expression, photographed against a soft, out-of-focus modern office background with neutral gray and blue tones. High-end lighting creates a clean, corporate yet approachable look, perfectly fitting a modern minimalist dashboard UI." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBTepmxk_PT_Z0BxCkSq2j1BqeQlJdq45wrcFFg0kaOafd0J_BP-z2_-nY2qjFS2by4ChN0e9mWp1oM0gzcXDY_n7E0tVU4KRrd1sdeKMaAFOa_YvDdbPTJSmJzGdGMxRQAW0T9k9IhiTJtQmR-akKX0HvG2vzdrfzjB5tAFx3Li9s3STFUzsZqqNYLzPrDvm6wry0oO_aAoQrPeY3szDuxITZ5mEn2Txwaqck1abfuzLkbNC1u5WoGmBUlm3Wo52LF6WU9ebQ8SVPf"/>
+</div>
+</div>
+</div>
+</header>
+<main class="max-w-[1280px] mx-auto px-container-padding-desktop py-stack-lg">
+<!-- Step Indicator -->
+<div class="flex flex-col items-center mb-stack-lg">
+<div class="flex items-center gap-3 mb-2">
+<div class="flex items-center justify-center w-8 h-8 rounded-full bg-primary-container text-on-primary-container font-bold text-label-md">
+<span class="material-symbols-outlined text-[18px]">check</span>
+</div>
+<div class="w-12 h-[2px] bg-primary-container"></div>
+<div class="flex items-center justify-center w-8 h-8 rounded-full bg-primary-container text-on-primary-container font-bold text-label-md">
+<span class="material-symbols-outlined text-[18px]">check</span>
+</div>
+<div class="w-12 h-[2px] bg-primary-container"></div>
+<div class="flex items-center justify-center w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container font-bold text-label-md">
+                    3
+                </div>
+</div>
+<p class="text-label-md font-label-md text-on-surface-variant">Step 3 of 3: Review &amp; Launch</p>
+</div>
+<!-- Main Layout: Asymmetric Bento Style -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-gutter items-start">
+<!-- Left Column: Success Message & Image -->
+<div class="md:col-span-5 flex flex-col gap-stack-md">
+<div class="bg-surface p-stack-lg rounded-xl flex flex-col items-start gap-4">
+<div class="bg-secondary-container/20 p-4 rounded-full float-animation">
+<span class="material-symbols-outlined text-[48px] text-secondary" style="font-variation-settings: 'FILL' 1;">rocket_launch</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Ready to go!</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">
+                        Everything is configured and secured. Your new profile is optimized for maximum privacy and performance.
+                    </p>
+</div>
+<div class="relative rounded-xl overflow-hidden h-[300px] border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="A clean, abstract 3D render representing cybersecurity and digital privacy. Floating glass blocks and glowing blue data lines weave together in a bright, white, minimalist space. The aesthetic is inspired by high-end tech software like Arc browser, using soft lighting and a palette of whites, pale grays, and electric blue accents." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA2z8dWJzN3Qb26h7M_glvxPpfLJUWDeL6-4yN_35DaT6jRpeD4hOyifuyZCRfcpSGDbGWyQ7FaLykHpeHss85TIoyPOo1XBFD7uPHSLwbqTj1tMj9o1O1bqtfEZWiprj8P5hthrgv0zV9acHxY8X23-xaSOrXpVI8r8j7bHPqmuqvg_vvjvgEGP-3bi-G7Sxgd-1SMt5p9FQqJlGqv_AUEoln-HVYZD8RScJ3mRdEzh1lBlf5M23_ok1Y2kEbBkVg4K5Dp5Gtl_C6N"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent flex items-end p-6">
+<p class="text-white text-label-md font-label-md">Hardware fingerprinting spoofed and ready.</p>
+</div>
+</div>
+</div>
+<!-- Right Column: Summary Card & Actions -->
+<div class="md:col-span-7 flex flex-col gap-stack-md">
+<!-- Summary Card -->
+<div class="bg-white p-8 rounded-xl border border-outline-variant shadow-sm">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-stack-md">Profile Summary</h2>
+<div class="space-y-4">
+<!-- Profile Name -->
+<div class="flex items-center justify-between p-4 bg-surface-container-low rounded-lg">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary">person</span>
+<div>
+<p class="text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider">Profile Name</p>
+<p class="text-body-md font-semibold">Marketing_Suite_Alpha</p>
+</div>
+</div>
+<button class="text-primary font-label-md hover:underline">Edit</button>
+</div>
+<!-- Engine & OS -->
+<div class="grid grid-cols-2 gap-4">
+<div class="flex items-center gap-3 p-4 bg-surface-container-low rounded-lg">
+<span class="material-symbols-outlined text-secondary">browser_updated</span>
+<div>
+<p class="text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider">Engine</p>
+<p class="text-body-md font-semibold">Chromium 122</p>
+</div>
+</div>
+<div class="flex items-center gap-3 p-4 bg-surface-container-low rounded-lg">
+<span class="material-symbols-outlined text-tertiary">laptop_mac</span>
+<div>
+<p class="text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider">OS Mask</p>
+<p class="text-body-md font-semibold">macOS Sonoma</p>
+</div>
+</div>
+</div>
+<!-- Proxy Status -->
+<div class="flex items-center justify-between p-4 bg-surface-container-low rounded-lg">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-green-600 fill-icon">shield_lock</span>
+<div>
+<p class="text-label-sm font-label-sm text-on-surface-variant uppercase tracking-wider">Proxy Status</p>
+<p class="text-body-md font-semibold flex items-center gap-2">
+                                        Active: US-East Residential
+                                        <span class="inline-block w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+</p>
+</div>
+</div>
+<div class="text-right">
+<p class="text-label-sm font-label-sm text-on-surface-variant">192.168.1.104</p>
+</div>
+</div>
+</div>
+<!-- Extensions Toggle (Collapsed) -->
+<div class="mt-stack-lg pt-stack-lg border-t border-outline-variant">
+<button class="flex items-center justify-between w-full group" onclick="toggleExtensions()">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary transition-colors">extension</span>
+<span class="text-label-md font-label-md text-on-surface">Add Extensions (Optional)</span>
+</div>
+<span class="material-symbols-outlined transition-transform duration-300" id="extension-arrow">expand_more</span>
+</button>
+<div class="max-h-0 overflow-hidden transition-all duration-300 ease-in-out" id="extension-content">
+<div class="pt-4 grid grid-cols-2 gap-3">
+<div class="p-3 border border-outline-variant rounded-lg flex items-center justify-between hover:border-primary transition-colors cursor-pointer">
+<span class="text-label-md">uBlock Origin</span>
+<span class="material-symbols-outlined text-outline-variant">add_circle</span>
+</div>
+<div class="p-3 border border-outline-variant rounded-lg flex items-center justify-between hover:border-primary transition-colors cursor-pointer">
+<span class="text-label-md">MetaMask</span>
+<span class="material-symbols-outlined text-outline-variant">add_circle</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Launch Button -->
+<div class="flex flex-col gap-4 mt-stack-md">
+<button class="w-full bg-secondary-container hover:bg-secondary transition-all transform active:scale-[0.98] py-5 rounded-xl text-on-secondary-container font-headline-md shadow-lg flex items-center justify-center gap-3">
+<span class="material-symbols-outlined">rocket_launch</span>
+                        Create &amp; Launch Profile
+                    </button>
+<div class="flex items-center justify-center gap-8">
+<button class="text-on-surface-variant font-label-md hover:text-primary transition-colors">Back to Proxy Settings</button>
+<span class="w-1 h-1 bg-outline-variant rounded-full"></span>
+<button class="text-on-surface-variant font-label-md hover:text-primary transition-colors">Save as Draft</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+<script>
+        function toggleExtensions() {
+            const content = document.getElementById('extension-content');
+            const arrow = document.getElementById('extension-arrow');
+            
+            if (content.style.maxHeight === '0px' || content.style.maxHeight === '') {
+                content.style.maxHeight = '200px';
+                arrow.style.transform = 'rotate(180deg)';
+            } else {
+                content.style.maxHeight = '0px';
+                arrow.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        // Initialize state
+        document.addEventListener('DOMContentLoaded', () => {
+            const content = document.getElementById('extension-content');
+            content.style.maxHeight = '0px';
+        });
+    </script>
+</body></html>

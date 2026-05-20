@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Dudu Browser - Proxy Management</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f9f9f9;
+        }
+        .proxy-card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0px 12px 24px rgba(0,0,0,0.05);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface">
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary-fixed-dim": "#a0caff",
+                        "surface-container": "#eeeeee",
+                        "surface": "#f9f9f9",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed-dim": "#c8c6c6",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed-variant": "#00497e",
+                        "on-tertiary-fixed": "#1b1c1c",
+                        "surface-container-lowest": "#ffffff",
+                        "inverse-surface": "#2f3131",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#474747",
+                        "on-primary-fixed": "#001c37",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f3f3f3",
+                        "tertiary-container": "#757474",
+                        "surface-tint": "#0061a5",
+                        "on-secondary-fixed": "#291800",
+                        "outline": "#717782",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "background": "#f9f9f9",
+                        "tertiary": "#5c5c5c",
+                        "primary-container": "#2b78bf",
+                        "secondary-container": "#feae2c",
+                        "surface-bright": "#f9f9f9",
+                        "primary": "#005ea1",
+                        "surface-container-high": "#e8e8e8",
+                        "primary-fixed": "#d2e4ff",
+                        "secondary-fixed-dim": "#ffb955",
+                        "on-surface-variant": "#414751",
+                        "secondary": "#835500",
+                        "inverse-primary": "#a0caff",
+                        "surface-dim": "#dadada",
+                        "surface-variant": "#e2e2e2",
+                        "on-primary-container": "#fdfcff",
+                        "inverse-on-surface": "#f0f1f1",
+                        "on-background": "#1a1c1c",
+                        "outline-variant": "#c1c7d2",
+                        "on-surface": "#1a1c1c",
+                        "on-tertiary-container": "#fffcfb",
+                        "on-secondary-container": "#6b4500",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e2e2e2",
+                        "error-container": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed": "#e4e2e1"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding-desktop": "2.5rem",
+                        "container-padding-mobile": "1.25rem",
+                        "gutter": "1.5rem",
+                        "unit": "8px",
+                        "stack-md": "1rem",
+                        "stack-lg": "2rem",
+                        "stack-sm": "0.5rem"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}]
+                    }
+                },
+            },
+        }
+    </script>
+<div class="flex min-h-screen">
+<!-- SideNavBar -->
+<aside class="fixed h-screen w-64 left-0 top-0 bg-surface-container-low dark:bg-surface-container-lowest flex flex-col py-8 px-4 z-50">
+<div class="mb-10 px-4">
+<h1 class="font-headline-md text-headline-md font-bold text-primary">Dudu Browser</h1>
+<p class="font-label-md text-label-md text-on-surface-variant">Anti-detect</p>
+</div>
+<nav class="flex-1 space-y-2">
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-variant/50 transition-colors font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">browser_updated</span>
+<span>Profiles</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary font-bold border-r-4 border-primary bg-surface-variant/50 transition-colors font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">language</span>
+<span>Proxies</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-variant/50 transition-colors font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Settings</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-variant/50 transition-colors font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">more_horiz</span>
+<span>Advanced</span>
+</a>
+</nav>
+<div class="mt-auto px-4">
+<button class="w-full bg-secondary-container text-on-secondary-container py-3 px-4 rounded-lg font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity active:scale-[0.98]">
+<span class="material-symbols-outlined">add</span>
+                    Create Profile
+                </button>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<main class="flex-1 ml-64 min-w-0">
+<!-- TopNavBar -->
+<header class="flex justify-between items-center h-16 w-full px-container-padding-desktop sticky top-0 z-40 bg-surface dark:bg-surface-bright shadow-sm border-b border-outline-variant/10">
+<div class="flex items-center gap-4 flex-1">
+<div class="relative w-full max-w-md">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+<input class="w-full pl-10 pr-4 py-2 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-body-md" placeholder="Search proxies by name or provider..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-on-surface-variant hover:bg-surface-container-high px-3 py-2 rounded-lg font-label-md transition-colors">Help</button>
+<button class="material-symbols-outlined p-2 text-on-surface-variant hover:bg-surface-container-high rounded-full transition-colors">notifications</button>
+<div class="h-8 w-8 rounded-full bg-primary-fixed flex items-center justify-center overflow-hidden border border-outline-variant">
+<img alt="User Profile" class="w-full h-full object-cover" data-alt="A clean, minimalist 3D avatar of a professional user with short hair and glasses, wearing a light blue polo shirt. The background is a soft, solid neutral grey. The lighting is diffused and professional, creating a high-end corporate tech aesthetic consistent with modern productivity software like Notion or Slack." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDBbRzGF15bRGP8dwMDyNO2biVYqIUC5Dzb1zEhsNN9dCrKHYzbKtd8GEbcTM5TyqRXhOEkjoCSgBtGCRLyOeYN5_b5vlcNkUcdikqCaj_OxJ3WWWatSEVwkMT3KDplcxpunlcCuoXcaGVvK5xh_z1sGdadlSNPd2-LLTtGrQdffo0Reylh_qtuuVHdzkabwd8YXJfeHZUbwiRFvnVY0Z8Y1OCtTJuo8j8KfLUFJJEb0qsOqDCAjtXbQI07wjr-j0AuzHviuJTzdJ2V"/>
+</div>
+</div>
+</header>
+<!-- Dashboard Content -->
+<div class="p-container-padding-desktop space-y-stack-lg">
+<div class="flex justify-between items-end">
+<div>
+<h2 class="font-headline-lg text-headline-lg text-on-surface">Proxy Management</h2>
+<p class="text-on-surface-variant font-body-md">Manage your secure connection endpoints across different providers.</p>
+</div>
+<button class="bg-primary text-on-primary py-2.5 px-6 rounded-lg font-bold flex items-center gap-2 shadow-sm hover:opacity-90 active:scale-95 transition-all">
+<span class="material-symbols-outlined">add_link</span>
+                        Add Proxy
+                    </button>
+</div>
+<!-- Bento Grid / Grouped Sections -->
+<section class="space-y-stack-md">
+<div class="flex items-center gap-2 text-on-surface-variant font-label-md uppercase tracking-wider">
+<span class="material-symbols-outlined text-[18px]">dns</span>
+<span>Bright Data (Residential)</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter">
+<!-- Proxy Card 1 -->
+<div class="proxy-card-hover bg-white border border-outline-variant/30 p-6 rounded-xl transition-all duration-300 flex flex-col gap-4">
+<div class="flex justify-between items-start">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">public</span>
+</div>
+<div>
+<h4 class="font-bold text-on-surface">US Residential - NY</h4>
+<span class="text-label-sm px-2 py-0.5 bg-surface-container-high rounded-full text-on-surface-variant">HTTP/S</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 bg-green-50 text-green-700 rounded-full border border-green-100">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+<span class="text-label-sm">Active</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-4 pt-2">
+<div class="space-y-1">
+<p class="text-label-sm text-on-surface-variant">Usage</p>
+<p class="font-bold text-on-surface">12 Profiles</p>
+</div>
+<div class="space-y-1">
+<p class="text-label-sm text-on-surface-variant">Latency</p>
+<p class="font-bold text-on-surface">142 ms</p>
+</div>
+</div>
+<div class="flex gap-2 mt-2">
+<button class="flex-1 py-2 text-label-md font-bold text-primary border border-primary-fixed-dim rounded-lg hover:bg-primary/5 transition-colors">Test Connection</button>
+<button class="p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors">
+<span class="material-symbols-outlined">edit</span>
+</button>
+</div>
+</div>
+<!-- Proxy Card 2 -->
+<div class="proxy-card-hover bg-white border border-outline-variant/30 p-6 rounded-xl transition-all duration-300 flex flex-col gap-4">
+<div class="flex justify-between items-start">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">public</span>
+</div>
+<div>
+<h4 class="font-bold text-on-surface">UK Static - London</h4>
+<span class="text-label-sm px-2 py-0.5 bg-surface-container-high rounded-full text-on-surface-variant">SOCKS5</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 bg-green-50 text-green-700 rounded-full border border-green-100">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+<span class="text-label-sm">Active</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-4 pt-2">
+<div class="space-y-1">
+<p class="text-label-sm text-on-surface-variant">Usage</p>
+<p class="font-bold text-on-surface">4 Profiles</p>
+</div>
+<div class="space-y-1">
+<p class="text-label-sm text-on-surface-variant">Latency</p>
+<p class="font-bold text-on-surface">88 ms</p>
+</div>
+</div>
+<div class="flex gap-2 mt-2">
+<button class="flex-1 py-2 text-label-md font-bold text-primary border border-primary-fixed-dim rounded-lg hover:bg-primary/5 transition-colors">Test Connection</button>
+<button class="p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors">
+<span class="material-symbols-outlined">edit</span>
+</button>
+</div>
+</div>
+<!-- Proxy Card 3 (Error State) -->
+<div class="proxy-card-hover bg-white border border-error/20 p-6 rounded-xl transition-all duration-300 flex flex-col gap-4">
+<div class="flex justify-between items-start">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-error-container/50 flex items-center justify-center text-error">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">public</span>
+</div>
+<div>
+<h4 class="font-bold text-on-surface">DE Mobile - Berlin</h4>
+<span class="text-label-sm px-2 py-0.5 bg-surface-container-high rounded-full text-on-surface-variant">HTTP/S</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 bg-error-container text-error rounded-full border border-error/10">
+<span class="material-symbols-outlined text-[16px]">error</span>
+<span class="text-label-sm">Failed</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-4 pt-2">
+<div class="space-y-1">
+<p class="text-label-sm text-on-surface-variant">Usage</p>
+<p class="font-bold text-on-surface">0 Profiles</p>
+</div>
+<div class="space-y-1">
+<p class="text-label-sm text-on-surface-variant">Latency</p>
+<p class="font-bold text-on-surface">N/A</p>
+</div>
+</div>
+<div class="flex gap-2 mt-2">
+<button class="flex-1 py-2 text-label-md font-bold text-error border border-error/30 rounded-lg hover:bg-error/5 transition-colors">Retry Connection</button>
+<button class="p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors">
+<span class="material-symbols-outlined">edit</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<section class="space-y-stack-md">
+<div class="flex items-center gap-2 text-on-surface-variant font-label-md uppercase tracking-wider">
+<span class="material-symbols-outlined text-[18px]">hub</span>
+<span>Oxylabs (Datacenter)</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter">
+<!-- Proxy Card 4 -->
+<div class="proxy-card-hover bg-white border border-outline-variant/30 p-6 rounded-xl transition-all duration-300 flex flex-col gap-4">
+<div class="flex justify-between items-start">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">router</span>
+</div>
+<div>
+<h4 class="font-bold text-on-surface">JP Shared - Tokyo</h4>
+<span class="text-label-sm px-2 py-0.5 bg-surface-container-high rounded-full text-on-surface-variant">SOCKS5</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 px-2.5 py-1 bg-green-50 text-green-700 rounded-full border border-green-100">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+<span class="text-label-sm">Active</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-4 pt-2">
+<div class="space-y-1">
+<p class="text-label-sm text-on-surface-variant">Usage</p>
+<p class="font-bold text-on-surface">32 Profiles</p>
+</div>
+<div class="space-y-1">
+<p class="text-label-sm text-on-surface-variant">Latency</p>
+<p class="font-bold text-on-surface">210 ms</p>
+</div>
+</div>
+<div class="flex gap-2 mt-2">
+<button class="flex-1 py-2 text-label-md font-bold text-primary border border-primary-fixed-dim rounded-lg hover:bg-primary/5 transition-colors">Test Connection</button>
+<button class="p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors">
+<span class="material-symbols-outlined">edit</span>
+</button>
+</div>
+</div>
+<!-- Special Add Card -->
+<div class="border-2 border-dashed border-outline-variant p-6 rounded-xl flex flex-col items-center justify-center text-on-surface-variant hover:border-primary hover:text-primary transition-all cursor-pointer group">
+<span class="material-symbols-outlined text-[48px] mb-2 group-hover:scale-110 transition-transform">add_circle</span>
+<p class="font-bold">Add New Proxy</p>
+<p class="text-label-sm opacity-70">to Oxylabs provider</p>
+</div>
+</div>
+</section>
+<!-- Statistics / Analytics Overlay (Bento Style) -->
+<section class="grid grid-cols-1 lg:grid-cols-3 gap-gutter pt-4">
+<div class="lg:col-span-2 bg-surface-container-low p-8 rounded-2xl border border-outline-variant/10 flex items-center justify-between overflow-hidden relative group">
+<div class="z-10">
+<h3 class="font-headline-md text-headline-md text-on-surface">Traffic Optimization</h3>
+<p class="text-body-md text-on-surface-variant max-w-sm mt-2">Dudu Browser automatically routes profiles through the fastest available proxy nodes in your pool.</p>
+<button class="mt-6 bg-white text-primary border border-primary py-2 px-6 rounded-lg font-bold hover:bg-primary hover:text-white transition-all">View Analytics</button>
+</div>
+<div class="absolute right-0 top-0 bottom-0 w-1/3 opacity-20 pointer-events-none transition-opacity group-hover:opacity-40">
+<img alt="Data Analytics Visualization" class="w-full h-full object-cover" data-alt="A high-tech digital dashboard showing glowing blue and orange line graphs, network connectivity nodes, and data visualizations. The aesthetic is clean, professional, and slightly futuristic, with a shallow depth of field focusing on the intricate glowing data lines. The background is a soft, deep charcoal that complements a modern dark-to-light UI transition." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA-sChb-iq_rK6-ja5rzfZaRcbCpFK2hT_QMQBh1-uLME8hGDQSthIVITdLWwt0CpfxXr96h8oHFHEWgKnEt1SE5psZJdjBwDlzUu8lMmHUbVLR1ctoHypR-UGGx4Il1HwbJ1_7k5ZZNOnONPQ7H6Jf8eaPXpNyRx49bejAEfMs76JLcehUP3qakQF8MYjaU9yzGtKQyzZcb9nCpPzqFryoyGgYEnpCuSuwiGdXdn3aBLgdXc5lXJQerDh9SK8B4CyCZzqRn6xzpnIl"/>
+</div>
+</div>
+<div class="bg-secondary-container/10 p-8 rounded-2xl border border-secondary-fixed/30 flex flex-col justify-center items-center text-center">
+<div class="w-16 h-16 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container mb-4">
+<span class="material-symbols-outlined text-[32px]">verified_user</span>
+</div>
+<h4 class="font-bold text-on-surface">Privacy Score</h4>
+<p class="text-display-lg font-bold text-secondary mt-1">98%</p>
+<p class="text-label-sm text-on-surface-variant mt-2">Your proxy configurations are highly resistant to fingerprinting.</p>
+</div>
+</section>
+</div>
+</main>
+</div>
+<!-- Floating Action Button (Only for specific contexts) -->
+<!-- Suppressed on detailed settings pages per guidelines -->
+<script>
+        // Simple micro-interaction for testing connection simulation
+        document.querySelectorAll('button').forEach(btn => {
+            if(btn.innerText.includes('Test Connection') || btn.innerText.includes('Retry')) {
+                btn.addEventListener('click', function() {
+                    const originalText = this.innerText;
+                    this.innerText = 'Testing...';
+                    this.disabled = true;
+                    this.classList.add('opacity-50');
+                    
+                    setTimeout(() => {
+                        this.innerText = 'Success!';
+                        this.classList.remove('text-primary');
+                        this.classList.add('text-green-600');
+                        setTimeout(() => {
+                            this.innerText = originalText;
+                            this.disabled = false;
+                            this.classList.remove('opacity-50', 'text-green-600');
+                            this.classList.add('text-primary');
+                        }, 2000);
+                    }, 1500);
+                });
+            }
+        });
+    </script>
+</body></html>

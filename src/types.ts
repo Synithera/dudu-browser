@@ -40,6 +40,36 @@ export interface BrowserProfile {
   password_protected?: boolean;
 }
 
+export interface ExportProfilesResult {
+  exported_count: number;
+  destination_path: string;
+  profile_names: string[];
+}
+
+export interface ProfileExportPreviewProfile {
+  id: string;
+  name: string;
+  import_name: string;
+  browser: string;
+  version: string;
+  has_profile_data: boolean;
+  password_protected: boolean;
+  ephemeral: boolean;
+  name_conflict: boolean;
+}
+
+export interface ProfileExportPreview {
+  schema_version: number;
+  exported_at: number;
+  app_version: string;
+  profiles: ProfileExportPreviewProfile[];
+}
+
+export interface ImportProfilesResult {
+  imported_count: number;
+  profile_names: string[];
+}
+
 export interface Extension {
   id: string;
   name: string;

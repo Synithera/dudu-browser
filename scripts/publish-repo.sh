@@ -5,7 +5,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-GITHUB_REPO="zhom/donutbrowser"
+GITHUB_REPO="zhom/dudubrowser"
 
 # Load .env if running locally
 if [[ -f "$REPO_ROOT/.env" ]]; then
@@ -125,8 +125,8 @@ done
 # Generate Release file
 echo "  Generating Release file..."
 {
-  echo "Origin: Donut Browser"
-  echo "Label: Donut Browser"
+  echo "Origin: Dudu Browser"
+  echo "Label: Dudu Browser"
   echo "Suite: stable"
   echo "Codename: stable"
   echo "Architectures: amd64 arm64"
@@ -226,15 +226,15 @@ echo ""
 echo "Done! Repository published for $TAG"
 echo ""
 echo "Users can add the DEB repo with:"
-echo "  echo 'deb [trusted=yes] https://repo.donutbrowser.com/deb stable main' | sudo tee /etc/apt/sources.list.d/donutbrowser.list"
-echo "  sudo apt update && sudo apt install donut"
+echo "  echo 'deb [trusted=yes] https://repo.dudubrowser.com/deb stable main' | sudo tee /etc/apt/sources.list.d/dudubrowser.list"
+echo "  sudo apt update && sudo apt install dudu"
 echo ""
 echo "Users can add the RPM repo with:"
-echo "  sudo tee /etc/yum.repos.d/donutbrowser.repo << 'EOF'"
-echo "  [donutbrowser]"
-echo "  name=Donut Browser"
-echo "  baseurl=https://repo.donutbrowser.com/rpm"
+echo "  sudo tee /etc/yum.repos.d/dudubrowser.repo << 'EOF'"
+echo "  [dudubrowser]"
+echo "  name=Dudu Browser"
+echo "  baseurl=https://repo.dudubrowser.com/rpm"
 echo "  enabled=1"
 echo "  gpgcheck=0"
 echo "  EOF"
-echo "  sudo dnf install Donut"
+echo "  sudo dnf install Dudu"

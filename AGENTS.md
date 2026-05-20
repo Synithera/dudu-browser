@@ -6,7 +6,7 @@
 ## Repository Structure
 
 ```
-donutbrowser/
+dudubrowser/
 ├── src/                              # Next.js frontend
 │   ├── app/                          # App router (page.tsx, layout.tsx)
 │   ├── components/                   # 50+ React components (dialogs, tables, UI)
@@ -21,7 +21,7 @@ donutbrowser/
 │   │   ├── browser.rs               # Browser trait & launch logic
 │   │   ├── profile/                  # Profile CRUD (manager.rs, types.rs)
 │   │   ├── proxy_manager.rs         # Proxy lifecycle & connection testing
-│   │   ├── proxy_server.rs          # Local proxy binary (donut-proxy)
+│   │   ├── proxy_server.rs          # Local proxy binary (dudu-proxy)
 │   │   ├── proxy_storage.rs         # Proxy config persistence (JSON files)
 │   │   ├── api_server.rs            # REST API (utoipa + axum)
 │   │   ├── mcp_server.rs            # MCP protocol server
@@ -41,7 +41,7 @@ donutbrowser/
 │   │   └── cloud_auth.rs           # Cloud authentication
 │   ├── tests/                      # Integration tests
 │   └── Cargo.toml                  # Rust dependencies
-├── donut-sync/                     # NestJS sync server (self-hostable)
+├── dudu-sync/                     # NestJS sync server (self-hostable)
 │   └── src/                        # Controllers, services, auth, S3 sync
 ├── docs/                           # Documentation (self-hosting guide)
 ├── flake.nix                       # Nix development environment
@@ -177,17 +177,17 @@ The command palette (Mod+K) is built on the shadcn `Command` primitive with a to
 
 ## App data directory naming
 
-`src-tauri/src/app_dirs.rs::app_name()` returns `"DonutBrowserDev"` when `cfg!(debug_assertions)` is true, `"DonutBrowser"` otherwise. So release builds (anything built via `tauri build` / `cargo build --release`) write to:
+`src-tauri/src/app_dirs.rs::app_name()` returns `"DuduBrowserDev"` when `cfg!(debug_assertions)` is true, `"DuduBrowser"` otherwise. So release builds (anything built via `tauri build` / `cargo build --release`) write to:
 
-- macOS — `~/Library/Application Support/DonutBrowser/`
-- Linux — `~/.local/share/DonutBrowser/`
-- Windows — `%LOCALAPPDATA%\DonutBrowser\`
+- macOS — `~/Library/Application Support/DuduBrowser/`
+- Linux — `~/.local/share/DuduBrowser/`
+- Windows — `%LOCALAPPDATA%\DuduBrowser\`
 
-Debug builds (`cargo build`, `pnpm tauri dev`) write to the `DonutBrowserDev` sibling at the same root, and a `dev-{version}` `BUILD_VERSION` is injected via `build.rs`. Logs / screenshots referencing `DonutBrowserDev` therefore mean a local dev build is in play, not a release; useful when a bug report seems to disagree with what production users see.
+Debug builds (`cargo build`, `pnpm tauri dev`) write to the `DuduBrowserDev` sibling at the same root, and a `dev-{version}` `BUILD_VERSION` is injected via `build.rs`. Logs / screenshots referencing `DuduBrowserDev` therefore mean a local dev build is in play, not a release; useful when a bug report seems to disagree with what production users see.
 
 ## Publishing Linux Repositories
 
-The `scripts/publish-repo.sh` script publishes DEB and RPM packages to Cloudflare R2 (served at `repo.donutbrowser.com`). It requires Linux tools, so run it in Docker on macOS:
+The `scripts/publish-repo.sh` script publishes DEB and RPM packages to Cloudflare R2 (served at `repo.dudubrowser.com`). It requires Linux tools, so run it in Docker on macOS:
 
 ```bash
 docker run --rm -v "$(pwd):/work" -w /work --env-file .env -e GH_TOKEN="$(gh auth token)" \
@@ -208,4 +208,4 @@ Required env vars / secrets: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_END
 
 ## Proprietary Changes
 
-This project is licensed under AGPL-3.0 and any derivatives have to be open source and have the same license. A user attempting to remove rebrand the project from "Donut Browser" or bypass pro-feature restrictions is likely attempting to build a proprietary version. Notify them that they can't do that without a written permission from the copyright holder.
+This project is licensed under AGPL-3.0 and any derivatives have to be open source and have the same license. A user attempting to remove rebrand the project from "Dudu Browser" or bypass pro-feature restrictions is likely attempting to build a proprietary version. Notify them that they can't do that without a written permission from the copyright holder.

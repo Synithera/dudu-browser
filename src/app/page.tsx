@@ -9,7 +9,6 @@ import { AccountPage } from "@/components/account-page";
 import { CamoufoxConfigDialog } from "@/components/camoufox-config-dialog";
 import { CloneProfileDialog } from "@/components/clone-profile-dialog";
 import { CommandPalette } from "@/components/command-palette";
-import { CommercialTrialModal } from "@/components/commercial-trial-modal";
 import { CookieCopyDialog } from "@/components/cookie-copy-dialog";
 import { CookieManagementDialog } from "@/components/cookie-management-dialog";
 import { CreateProfileDialog } from "@/components/create-profile-dialog";
@@ -23,6 +22,7 @@ import HomeHeader from "@/components/home-header";
 import { ImportProfileDialog } from "@/components/import-profile-dialog";
 import { IntegrationsDialog } from "@/components/integrations-dialog";
 import { LaunchOnLoginDialog } from "@/components/launch-on-login-dialog";
+import { OnboardingPage } from "@/components/onboarding-page";
 import { PermissionDialog } from "@/components/permission-dialog";
 import { ProfilesDataTable } from "@/components/profile-data-table";
 import {
@@ -42,8 +42,6 @@ import { SyncFollowerDialog } from "@/components/sync-follower-dialog";
 import { WayfernTermsDialog } from "@/components/wayfern-terms-dialog";
 import { WindowResizeWarningDialog } from "@/components/window-resize-warning-dialog";
 import { useAppUpdateNotifications } from "@/hooks/use-app-update-notifications";
-import { useCloudAuth } from "@/hooks/use-cloud-auth";
-import { useCommercialTrial } from "@/hooks/use-commercial-trial";
 import { useGroupEvents } from "@/hooks/use-group-events";
 import type { PermissionType } from "@/hooks/use-permissions";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -68,12 +66,7 @@ import {
   showSyncProgressToast,
   showToast,
 } from "@/lib/toast-utils";
-import type {
-  BrowserProfile,
-  CamoufoxConfig,
-  SyncSettings,
-  WayfernConfig,
-} from "@/types";
+import type { BrowserProfile, CamoufoxConfig, WayfernConfig } from "@/types";
 
 type BrowserTypeString = "camoufox" | "wayfern";
 
@@ -114,41 +107,16 @@ export default function Home() {
   const [syncLeaderProfile, setSyncLeaderProfile] =
     useState<BrowserProfile | null>(null);
 
-  // Wayfern terms and commercial trial hooks
+  // Wayfern terms hook
   const {
     termsAccepted,
     isLoading: termsLoading,
     checkTerms,
   } = useWayfernTerms();
-  const {
-    trialStatus,
-    hasAcknowledged: trialAcknowledged,
-    checkTrialStatus,
-  } = useCommercialTrial();
 
-  // Cloud auth for cross-OS unlock
-  const { user: cloudUser } = useCloudAuth();
-  const crossOsUnlocked =
-    cloudUser?.plan !== "free" &&
-    (cloudUser?.subscriptionStatus === "active" ||
-      cloudUser?.planPeriod === "lifetime");
-
-  const [selfHostedSyncConfigured, setSelfHostedSyncConfigured] =
-    useState(false);
-
-  const checkSelfHostedSync = useCallback(async () => {
-    try {
-      const settings = await invoke<SyncSettings>("get_sync_settings");
-      const hasConfig = Boolean(
-        settings.sync_server_url && settings.sync_token,
-      );
-      setSelfHostedSyncConfigured(hasConfig && !cloudUser);
-    } catch {
-      setSelfHostedSyncConfigured(false);
-    }
-  }, [cloudUser]);
-
-  const syncUnlocked = crossOsUnlocked || selfHostedSyncConfigured;
+  // All features unlocked
+  const crossOsUnlocked = true;
+  const syncUnlocked = true;
 
   const [currentPage, setCurrentPage] = useState<AppPage>("profiles");
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
@@ -205,6 +173,7 @@ export default function Home() {
   >([]);
   const [selectedProfiles, setSelectedProfiles] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("grid");
   const [pendingUrls, setPendingUrls] = useState<PendingUrl[]>([]);
   const [currentProfileForCamoufoxConfig, setCurrentProfileForCamoufoxConfig] =
     useState<BrowserProfile | null>(null);
@@ -241,10 +210,19 @@ export default function Home() {
     useState<BrowserProfile | null>(null);
   const { isMicrophoneAccessGranted, isCameraAccessGranted, isInitialized } =
     usePermissions();
+  const [showOnboarding, setShowOnboarding] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("onboardingDismissed") !== "true";
+  });
 
   const handleSelectGroup = useCallback((groupId: string) => {
     setSelectedGroupId(groupId);
     setSelectedProfiles([]);
+  }, []);
+
+  const handleDismissOnboarding = useCallback(() => {
+    setShowOnboarding(false);
+    localStorage.setItem("onboardingDismissed", "true");
   }, []);
 
   const handleRailNavigate = useCallback((page: AppPage) => {
@@ -1343,7 +1321,7 @@ export default function Home() {
           label: "Learn more",
           onClick: () => {
             const event = new CustomEvent("url-open-request", {
-              detail: "https://github.com/zhom/donutbrowser/discussions",
+              detail: "https://github.com/zhom/dudubrowser/discussions",
             });
             window.dispatchEvent(event);
           },
@@ -1377,11 +1355,6 @@ export default function Home() {
       checkAllPermissions();
     }
   }, [isInitialized, checkAllPermissions]);
-
-  // Check self-hosted sync config on mount and when cloud user changes
-  useEffect(() => {
-    void checkSelfHostedSync();
-  }, [checkSelfHostedSync]);
 
   // Filter data by selected group and search query
   const filteredProfiles = useMemo(() => {
@@ -1432,7 +1405,6 @@ export default function Home() {
   return (
     <div className="flex flex-col h-screen bg-background font-(family-name:--font-geist-sans)">
       <HomeHeader
-        onCreateProfileDialogOpen={setCreateProfileDialogOpen}
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
         groups={groupsData}
@@ -1442,52 +1414,75 @@ export default function Home() {
         pageTitle={subPageTitle}
       />
       <div className="flex flex-1 min-h-0">
-        <RailNav currentPage={currentPage} onNavigate={handleRailNavigate} />
+        <RailNav
+          currentPage={currentPage}
+          onNavigate={handleRailNavigate}
+          onCreateProfile={() => {
+            setCreateProfileDialogOpen(true);
+          }}
+          profileCount={profiles.length}
+        />
         <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
-          {currentPage === "profiles" && (
-            <div className="px-3 pt-2.5 flex flex-col flex-1 min-h-0">
-              {isLoading && groupsData.length === 0 ? null : null}
-              <ProfilesDataTable
-                profiles={filteredProfiles}
-                infoDialogProfile={profileInfoDialog}
-                onInfoDialogProfileChange={setProfileInfoDialog}
-                onLaunchProfile={launchProfile}
-                onKillProfile={handleKillProfile}
-                onCloneProfile={handleCloneProfile}
-                onSetPassword={handleSetPassword}
-                onChangePassword={handleChangePassword}
-                onRemovePassword={handleRemovePassword}
-                onDeleteProfile={handleDeleteProfile}
-                onRenameProfile={handleRenameProfile}
-                onConfigureCamoufox={handleConfigureCamoufox}
-                onCopyCookiesToProfile={handleCopyCookiesToProfile}
-                onOpenCookieManagement={handleOpenCookieManagement}
-                runningProfiles={runningProfiles}
-                isUpdating={isUpdating}
-                onDeleteSelectedProfiles={handleDeleteSelectedProfiles}
-                onAssignProfilesToGroup={handleAssignProfilesToGroup}
-                selectedGroupId={selectedGroupId}
-                selectedProfiles={selectedProfiles}
-                onSelectedProfilesChange={setSelectedProfiles}
-                onBulkDelete={handleBulkDelete}
-                onBulkGroupAssignment={handleBulkGroupAssignment}
-                onBulkProxyAssignment={handleBulkProxyAssignment}
-                onBulkCopyCookies={handleBulkCopyCookies}
-                onBulkExtensionGroupAssignment={
-                  handleBulkExtensionGroupAssignment
-                }
-                onAssignExtensionGroup={handleAssignExtensionGroup}
-                onOpenProfileSyncDialog={handleOpenProfileSyncDialog}
-                onToggleProfileSync={handleToggleProfileSync}
-                crossOsUnlocked={crossOsUnlocked}
-                syncUnlocked={syncUnlocked}
-                getProfileSyncInfo={getProfileSyncInfo}
-                onLaunchWithSync={(profile) => {
-                  setSyncLeaderProfile(profile);
+          {currentPage === "profiles" &&
+            showOnboarding &&
+            profiles.length === 0 && (
+              <OnboardingPage
+                onGetStarted={() => {
+                  handleDismissOnboarding();
+                  setCreateProfileDialogOpen(true);
                 }}
               />
-            </div>
-          )}
+            )}
+          {currentPage === "profiles" &&
+            (!showOnboarding || profiles.length > 0) && (
+              <div className="px-3 pt-2.5 flex flex-col flex-1 min-h-0">
+                {isLoading && groupsData.length === 0 ? null : null}
+                <ProfilesDataTable
+                  profiles={filteredProfiles}
+                  infoDialogProfile={profileInfoDialog}
+                  onInfoDialogProfileChange={setProfileInfoDialog}
+                  onLaunchProfile={launchProfile}
+                  onKillProfile={handleKillProfile}
+                  onCloneProfile={handleCloneProfile}
+                  onSetPassword={handleSetPassword}
+                  onChangePassword={handleChangePassword}
+                  onRemovePassword={handleRemovePassword}
+                  onDeleteProfile={handleDeleteProfile}
+                  onRenameProfile={handleRenameProfile}
+                  onConfigureCamoufox={handleConfigureCamoufox}
+                  onCopyCookiesToProfile={handleCopyCookiesToProfile}
+                  onOpenCookieManagement={handleOpenCookieManagement}
+                  runningProfiles={runningProfiles}
+                  isUpdating={isUpdating}
+                  onDeleteSelectedProfiles={handleDeleteSelectedProfiles}
+                  onAssignProfilesToGroup={handleAssignProfilesToGroup}
+                  selectedGroupId={selectedGroupId}
+                  selectedProfiles={selectedProfiles}
+                  onSelectedProfilesChange={setSelectedProfiles}
+                  onBulkDelete={handleBulkDelete}
+                  onBulkGroupAssignment={handleBulkGroupAssignment}
+                  onBulkProxyAssignment={handleBulkProxyAssignment}
+                  onBulkCopyCookies={handleBulkCopyCookies}
+                  onBulkExtensionGroupAssignment={
+                    handleBulkExtensionGroupAssignment
+                  }
+                  onAssignExtensionGroup={handleAssignExtensionGroup}
+                  onOpenProfileSyncDialog={handleOpenProfileSyncDialog}
+                  onToggleProfileSync={handleToggleProfileSync}
+                  crossOsUnlocked={crossOsUnlocked}
+                  syncUnlocked={syncUnlocked}
+                  getProfileSyncInfo={getProfileSyncInfo}
+                  onLaunchWithSync={(profile) => {
+                    setSyncLeaderProfile(profile);
+                  }}
+                  onCreateProfile={() => {
+                    setCreateProfileDialogOpen(true);
+                  }}
+                  viewMode={viewMode}
+                  onViewModeChange={setViewMode}
+                />
+              </div>
+            )}
 
           {currentPage === "shortcuts" && (
             <ShortcutsPage groupTargets={orderedGroupTargets} />
@@ -1784,7 +1779,6 @@ export default function Home() {
         isOpen={syncConfigDialogOpen}
         onClose={(loginOccurred) => {
           setSyncConfigDialogOpen(false);
-          void checkSelfHostedSync();
           if (loginOccurred) {
             setSyncAllDialogOpen(true);
           }
@@ -1835,18 +1829,6 @@ export default function Home() {
       <WayfernTermsDialog
         isOpen={!termsLoading && termsAccepted === false}
         onAccepted={checkTerms}
-      />
-
-      {/* Commercial Trial Modal - shown once when trial expires (skip for paid users) */}
-      <CommercialTrialModal
-        isOpen={
-          !termsLoading &&
-          termsAccepted === true &&
-          trialStatus?.type === "Expired" &&
-          !trialAcknowledged &&
-          !crossOsUnlocked
-        }
-        onClose={checkTrialStatus}
       />
 
       {/* Launch on Login Dialog - shown on every startup until enabled or declined */}

@@ -1,6 +1,7 @@
 use crate::browser_runner::BrowserRunner;
 use crate::camoufox::{CamoufoxConfigBuilder, GeoIPOption, ScreenConstraints};
 use crate::profile::BrowserProfile;
+use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -57,6 +58,16 @@ pub struct CamoufoxLaunchResult {
   pub cdp_port: Option<u16>,
 }
 
+#[derive(Debug, Deserialize)]
+struct CdpTarget {
+  #[serde(rename = "type")]
+  target_type: String,
+}
+
+fn has_page_targets(targets: &[CdpTarget]) -> bool {
+  targets.iter().any(|target| target.target_type == "page")
+}
+
 #[derive(Debug)]
 struct CamoufoxInstance {
   #[allow(dead_code)]
@@ -73,6 +84,7 @@ struct CamoufoxManagerInner {
 
 pub struct CamoufoxManager {
   inner: Arc<AsyncMutex<CamoufoxManagerInner>>,
+  http_client: Client,
 }
 
 impl CamoufoxManager {
@@ -81,6 +93,10 @@ impl CamoufoxManager {
       inner: Arc::new(AsyncMutex::new(CamoufoxManagerInner {
         instances: HashMap::new(),
       })),
+      http_client: Client::builder()
+        .timeout(std::time::Duration::from_secs(2))
+        .build()
+        .expect("Failed to build reqwest client for camoufox_manager"),
     }
   }
 
@@ -93,6 +109,24 @@ impl CamoufoxManager {
     let port = listener.local_addr()?.port();
     drop(listener);
     Ok(port)
+  }
+
+  async fn get_cdp_targets(
+    &self,
+    port: u16,
+  ) -> Result<Vec<CdpTarget>, Box<dyn std::error::Error + Send + Sync>> {
+    let url = format!("http://127.0.0.1:{port}/json/list");
+    let resp = self.http_client.get(&url).send().await?;
+    let targets: Vec<CdpTarget> = resp.json().await?;
+    Ok(targets)
+  }
+
+  async fn has_open_page_targets(
+    &self,
+    port: u16,
+  ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+    let targets = self.get_cdp_targets(port).await?;
+    Ok(has_page_targets(&targets))
   }
 
   #[allow(dead_code)]
@@ -233,7 +267,7 @@ impl CamoufoxManager {
     // Build command arguments
     // Note: We intentionally do NOT use -no-remote to allow opening URLs in existing instances
     // via Firefox's remote messaging mechanism. This enables "open in new tab" functionality
-    // when Donut is set as the default browser.
+    // when Dudu is set as the default browser.
     let mut args = vec![
       "-profile".to_string(),
       std::path::Path::new(profile_path)
@@ -545,6 +579,48 @@ impl CamoufoxManager {
     None
   }
 
+  pub async fn is_profile_open(
+    &self,
+    profile_path: &str,
+  ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+    let target_path = std::path::Path::new(profile_path)
+      .canonicalize()
+      .unwrap_or_else(|_| std::path::Path::new(profile_path).to_path_buf());
+
+    {
+      let inner = self.inner.lock().await;
+      for instance in inner.instances.values() {
+        if let Some(instance_profile_path) = &instance.profile_path {
+          let instance_path = std::path::Path::new(instance_profile_path)
+            .canonicalize()
+            .unwrap_or_else(|_| std::path::Path::new(instance_profile_path).to_path_buf());
+
+          if instance_path == target_path {
+            if let Some(pid) = instance.process_id {
+              if self.is_server_running(pid).await {
+                if let Some(cdp_port) = instance.cdp_port {
+                  return self.has_open_page_targets(cdp_port).await;
+                }
+                return Ok(true);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if let Some((pid, _, cdp_port)) = self.find_camoufox_process_by_profile(&target_path) {
+      if self.is_server_running(pid).await {
+        if let Some(port) = cdp_port {
+          return self.has_open_page_targets(port).await;
+        }
+        return Ok(true);
+      }
+    }
+
+    Ok(false)
+  }
+
   /// Check if servers are still alive and clean up dead instances
   pub async fn cleanup_dead_instances(
     &self,
@@ -663,7 +739,7 @@ impl CamoufoxManager {
     }
 
     // Write explicit proxy + extension prefs to user.js so Camoufox always
-    // uses the local donut-proxy and picks up sideloaded extensions. user.js
+    // uses the local dudu-proxy and picks up sideloaded extensions. user.js
     // values override prefs.js on every launch, so this is always canonical.
     if let Some(proxy_str) = &config.proxy {
       let user_js_path = profile_path.join("user.js");
@@ -755,6 +831,26 @@ mod tests {
     assert_eq!(default_config.fingerprint, None);
     assert_eq!(default_config.randomize_fingerprint_on_launch, None);
     assert_eq!(default_config.os, None);
+  }
+
+  #[test]
+  fn test_has_page_targets() {
+    let targets = vec![
+      CdpTarget {
+        target_type: "browser".to_string(),
+      },
+      CdpTarget {
+        target_type: "page".to_string(),
+      },
+    ];
+
+    assert!(has_page_targets(&targets));
+
+    let targets = vec![CdpTarget {
+      target_type: "browser".to_string(),
+    }];
+
+    assert!(!has_page_targets(&targets));
   }
 }
 

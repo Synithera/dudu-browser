@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Dudu
+Name[en]=Dudu
+GenericName=Web Browser
+X-GNOME-FullName=Dudu
+Comment=Simple Yet Powerful Anti-Detect Browser
+Exec=dudubrowser %u
+Icon=dudubrowser
+StartupNotify=true
+NoDisplay=false
+Categories=Network;WebBrowser;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;
+StartupWMClass=dudubrowser
+Keywords=browser;web;internet;productivity;

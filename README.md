@@ -1,30 +1,30 @@
 <div align="center">
-  <img src="assets/logo.png" alt="Donut Browser Logo" width="150">
-  <h1>Donut Browser</h1>
+  <img src="assets/logo.png" alt="Dudu Browser Logo" width="150">
+  <h1>Dudu Browser</h1>
   <strong>Open Source Anti-Detect Browser</strong>
   <br>
-  <a href="https://donutbrowser.com">donutbrowser.com</a>
+  <a href="https://dudubrowser.com">dudubrowser.com</a>
 </div>
 <br>
 
 <p align="center">
-  <a style="text-decoration: none;" href="https://github.com/zhom/donutbrowser/releases/latest" target="_blank"><img alt="GitHub release" src="https://img.shields.io/github/v/release/zhom/donutbrowser">
+  <a style="text-decoration: none;" href="https://github.com/zhom/dudubrowser/releases/latest" target="_blank"><img alt="GitHub release" src="https://img.shields.io/github/v/release/zhom/dudubrowser">
   </a>
-  <a style="text-decoration: none;" href="https://github.com/zhom/donutbrowser/issues" target="_blank">
+  <a style="text-decoration: none;" href="https://github.com/zhom/dudubrowser/issues" target="_blank">
     <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat" alt="PRs Welcome">
   </a>
-  <a style="text-decoration: none;" href="https://github.com/zhom/donutbrowser/blob/main/LICENSE" target="_blank">
+  <a style="text-decoration: none;" href="https://github.com/zhom/dudubrowser/blob/main/LICENSE" target="_blank">
     <img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License">
   </a>
-  <a style="text-decoration: none;" href="https://github.com/zhom/donutbrowser/network/members" target="_blank">
-    <img src="https://img.shields.io/github/forks/zhom/donutbrowser?style=social" alt="GitHub forks">
+  <a style="text-decoration: none;" href="https://github.com/zhom/dudubrowser/network/members" target="_blank">
+    <img src="https://img.shields.io/github/forks/zhom/dudubrowser?style=social" alt="GitHub forks">
   </a>
-  <a style="text-decoration: none;" href="https://github.com/zhom/donutbrowser/releases" target="_blank">
-    <img src="https://img.shields.io/github/downloads/zhom/donutbrowser/total" alt="Downloads">
+  <a style="text-decoration: none;" href="https://github.com/zhom/dudubrowser/releases" target="_blank">
+    <img src="https://img.shields.io/github/downloads/zhom/dudubrowser/total" alt="Downloads">
   </a>
 </p>
 
-<img alt="Donut Browser Preview" src="assets/donut-preview.png" />
+<img alt="Dudu Browser Preview" src="assets/dudu-preview.png" />
 
 ## Features
 
@@ -36,7 +36,7 @@
 - **Profile groups** — organize profiles and apply bulk settings
 - **Import profiles** — migrate from Chrome, Firefox, Edge, Brave, or other Chromium browsers
 - **Cookie & extension management** — import/export cookies, manage extensions per profile
-- **Default browser** — set Donut as your default browser and choose which profile opens each link
+- **Default browser** — set Dudu as your default browser and choose which profile opens each link
 - **Cloud sync** — sync profiles, proxies, and groups across devices (self-hostable)
 - **E2E encryption** — optional end-to-end encrypted sync with a password only you know
 - **Zero telemetry** — no tracking or device fingerprinting
@@ -48,31 +48,31 @@
 
 | | Apple Silicon | Intel |
 |---|---|---|
-| **DMG** | [Download](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut_0.24.2_aarch64.dmg) | [Download](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut_0.24.2_x64.dmg) |
+| **DMG** | [Download](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu_0.24.2_aarch64.dmg) | [Download](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu_0.24.2_x64.dmg) |
 
 Or install via Homebrew:
 
 ```bash
-brew install --cask donut
+brew install --cask dudu
 ```
 
 ### Windows
 
-[Download Windows Installer (x64)](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut_0.24.2_x64-setup.exe) · [Portable (x64)](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut_0.24.2_x64-portable.zip)
+[Download Windows Installer (x64)](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu_0.24.2_x64-setup.exe) · [Portable (x64)](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu_0.24.2_x64-portable.zip)
 
 ### Linux
 
 | Format | x86_64 | ARM64 |
 |---|---|---|
-| **deb** | [Download](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut_0.24.2_amd64.deb) | [Download](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut_0.24.2_arm64.deb) |
-| **rpm** | [Download](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut-0.24.2-1.x86_64.rpm) | [Download](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut-0.24.2-1.aarch64.rpm) |
-| **AppImage** | [Download](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut_0.24.2_amd64.AppImage) | [Download](https://github.com/zhom/donutbrowser/releases/download/v0.24.2/Donut_0.24.2_aarch64.AppImage) |
+| **deb** | [Download](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu_0.24.2_amd64.deb) | [Download](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu_0.24.2_arm64.deb) |
+| **rpm** | [Download](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu-0.24.2-1.x86_64.rpm) | [Download](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu-0.24.2-1.aarch64.rpm) |
+| **AppImage** | [Download](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu_0.24.2_amd64.AppImage) | [Download](https://github.com/zhom/dudubrowser/releases/download/v0.24.2/Dudu_0.24.2_aarch64.AppImage) |
 <!-- install-links-end -->
 
 Or install via package manager:
 
 ```bash
-curl -fsSL https://donutbrowser.com/install.sh | sh
+curl -fsSL https://dudubrowser.com/install.sh | sh
 ```
 
 <details>
@@ -81,7 +81,7 @@ curl -fsSL https://donutbrowser.com/install.sh | sh
 If the AppImage segfaults on launch, install **libfuse2** (`sudo apt install libfuse2` / `yay -S libfuse2` / `sudo dnf install fuse-libs`), or bypass FUSE entirely:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./Donut.Browser_x.x.x_amd64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./Dudu.Browser_x.x.x_amd64.AppImage
 ```
 
 If that gives an EGL display error, try adding `WEBKIT_DISABLE_DMABUF_RENDERER=1` or `GDK_BACKEND=x11` to the command above. If issues persist, the **.deb** / **.rpm** packages are a more reliable alternative.
@@ -91,12 +91,12 @@ If that gives an EGL display error, try adding `WEBKIT_DISABLE_DMABUF_RENDERER=1
 ### Nix
 
 ```bash
-nix run github:zhom/donutbrowser#release-start
+nix run github:zhom/dudubrowser#release-start
 ```
 
 ## Self-Hosting Sync
 
-Donut Browser supports syncing profiles, proxies, and groups across devices via a self-hosted sync server. See the [Self-Hosting Guide](docs/self-hosting-donut-sync.md) for Docker-based setup instructions.
+Dudu Browser supports syncing profiles, proxies, and groups across devices via a self-hosted sync server. See the [Self-Hosting Guide](docs/self-hosting-dudu-sync.md) for Docker-based setup instructions.
 
 ## Development
 
@@ -104,16 +104,16 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Community
 
-- **Issues**: [GitHub Issues](https://github.com/zhom/donutbrowser/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/zhom/donutbrowser/discussions)
+- **Issues**: [GitHub Issues](https://github.com/zhom/dudubrowser/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/zhom/dudubrowser/discussions)
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=zhom%2Fdonutbrowser&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=zhom%2Fdudubrowser&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=zhom/donutbrowser&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=zhom/donutbrowser&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/image?repos=zhom/donutbrowser&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=zhom/dudubrowser&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=zhom/dudubrowser&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/image?repos=zhom/dudubrowser&type=date&legend=top-left" />
  </picture>
 </a>
 
@@ -172,7 +172,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contact
 
-Have an urgent question or want to report a security vulnerability? Send an email to [contact@donutbrowser.com](mailto:contact@donutbrowser.com).
+Have an urgent question or want to report a security vulnerability? Send an email to [contact@dudubrowser.com](mailto:contact@dudubrowser.com).
 
 ## License
 

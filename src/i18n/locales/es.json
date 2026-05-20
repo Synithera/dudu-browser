@@ -33,7 +33,9 @@
       "minimize": "Minimizar",
       "saving": "Guardando…",
       "saved": "Guardado",
-      "copied": "Copiado"
+      "copied": "Copiado",
+      "next": "Next",
+      "createAndLaunch": "Create & Launch"
     },
     "status": {
       "active": "Activo",
@@ -127,12 +129,12 @@
       "title": "Navegador Predeterminado",
       "setAsDefault": "Establecer como Navegador Predeterminado",
       "alreadyDefault": "Ya es el Navegador Predeterminado",
-      "description": "Cuando se establece como predeterminado, Donut Browser manejará los enlaces web y te permitirá elegir qué perfil usar."
+      "description": "Cuando se establece como predeterminado, Dudu Browser manejará los enlaces web y te permitirá elegir qué perfil usar."
     },
     "permissions": {
       "title": "Permisos del Sistema",
       "loading": "Cargando permisos...",
-      "description": "Estos permisos permiten que los navegadores iniciados desde Donut Browser accedan a los recursos del sistema. Cada sitio web seguirá pidiendo tu permiso individualmente.",
+      "description": "Estos permisos permiten que los navegadores iniciados desde Dudu Browser accedan a los recursos del sistema. Cada sitio web seguirá pidiendo tu permiso individualmente.",
       "microphone": "Micrófono",
       "microphoneDescription": "Acceso al micrófono para aplicaciones del navegador",
       "camera": "Cámara",
@@ -170,13 +172,7 @@
       }
     },
     "commercial": {
-      "title": "Licencia Comercial",
-      "trialActive": "Prueba: {{days}} días, {{hours}} horas restantes",
-      "trialActiveDescription": "El uso comercial es gratuito durante la prueba. Al finalizar, todas las funciones siguen funcionando — el uso personal sigue siendo gratuito, solo el uso comercial requerirá una licencia.",
-      "trialExpired": "Prueba expirada",
-      "trialExpiredDescription": "El uso personal sigue siendo gratuito. El uso comercial requiere una licencia.",
-      "subscriptionActive": "Suscrito — plan {{plan}}",
-      "subscriptionActiveDescription": "Tu suscripción a Donut Browser está activa. El uso comercial está autorizado mientras tu plan esté vigente."
+      "title": "Licencia Comercial"
     },
     "advanced": {
       "title": "Avanzado",
@@ -189,9 +185,35 @@
       "copyLogsDescription": "Une los archivos de registro más recientes (hasta 5 MB) en tu portapapeles para compartirlos en informes de error."
     },
     "disableAutoUpdates": "Desactivar Actualizaciones Automáticas de la App",
-    "disableAutoUpdatesDescription": "Evita que la aplicación busque e instale actualizaciones de Donut Browser automáticamente. Las actualizaciones de navegadores no se ven afectadas.",
+    "disableAutoUpdatesDescription": "Evita que la aplicación busque e instale actualizaciones de Dudu Browser automáticamente. Las actualizaciones de navegadores no se ven afectadas.",
     "keepDecryptedProfilesInRam": "Mantener Perfiles Descifrados en RAM",
-    "keepDecryptedProfilesInRamDescription": "Conservar la copia descifrada en RAM de los perfiles protegidos por contraseña entre lanzamientos para un inicio más rápido. La copia en disco permanece cifrada en cualquier caso."
+    "keepDecryptedProfilesInRamDescription": "Conservar la copia descifrada en RAM de los perfiles protegidos por contraseña entre lanzamientos para un inicio más rápido. La copia en disco permanece cifrada en cualquier caso.",
+    "tabs": {
+      "general": "General",
+      "defaults": "Defaults",
+      "sync": "Sync",
+      "account": "Account"
+    },
+    "defaults": {
+      "title": "Default Settings",
+      "searchEngine": "Default Search Engine",
+      "searchEngineLabel": "Search engine",
+      "searchEngineDescription": "Choose which search engine to use for new profiles."
+    },
+    "sync": {
+      "title": "Cloud Sync",
+      "description": "Sync your profiles across devices",
+      "manageAccount": "Manage Account",
+      "cloudSync": "Cloud Sync",
+      "cloudConnectedDescription": "Syncing to {{plan}} cloud account",
+      "cloudNotConnected": "Sign in to sync profiles, proxies, groups, and extensions across devices.",
+      "setupCloudSync": "Set up cloud sync",
+      "selfHosted": "Self-Hosted Sync"
+    },
+    "account": {
+      "subscription": "Subscription",
+      "manageSubscription": "Manage subscription"
+    }
   },
   "header": {
     "searchPlaceholder": "Buscar perfiles...",
@@ -208,9 +230,9 @@
       "extensions": "Extensiones"
     },
     "newProfile": "Nuevo",
-    "donutLogo": "Logotipo de Donut Browser",
     "scrollGroupsLeft": "Desplazar grupos a la izquierda",
-    "scrollGroupsRight": "Desplazar grupos a la derecha"
+    "scrollGroupsRight": "Desplazar grupos a la derecha",
+    "duduLogo": "Logotipo de Dudu Browser"
   },
   "profiles": {
     "title": "Perfiles",
@@ -295,11 +317,19 @@
       "assignToGroup": "Asignar a grupo",
       "assignProxy": "Asignar proxy",
       "assignExtensionGroup": "Asignar grupo de extensiones",
-      "copyCookies": "Copiar cookies"
+      "copyCookies": "Copiar cookies",
+      "export": "Exportar perfiles"
     },
     "passwordProtectedBadge": "Protegido por Contraseña",
     "launchHook": {
       "placeholder": "https://example.com/track-launch"
+    },
+    "export": {
+      "noneSelected": "Selecciona al menos un perfil para exportar.",
+      "runningBlocked": "Detén estos perfiles antes de exportar: {{names}}",
+      "zipFilter": "Archivo ZIP",
+      "saveTitle": "Exportar perfiles",
+      "success": "{{count}} perfil(es) exportado(s)"
     }
   },
   "createProfile": {
@@ -351,6 +381,36 @@
     "passwordProtect": {
       "label": "Proteger este perfil con contraseña",
       "description": "Cifra los datos del perfil en disco. Necesario para abrirlo."
+    },
+    "wizard": {
+      "step1": {
+        "details": "Details",
+        "detailsDescription": "Enter your profile name and choose a browser core",
+        "profileName": "Profile Name",
+        "profileNamePlaceholder": "e.g. Work Profile",
+        "browser": "Browser Core",
+        "browserDescription": "Choose the browser engine for this profile"
+      },
+      "step2": {
+        "proxy": "Proxy",
+        "proxyDescription": "Configure proxy settings for this profile",
+        "proxyType": "Proxy Type",
+        "noProxy": "No Proxy",
+        "noProxyDescription": "Route traffic directly without a proxy",
+        "manual": "Use Existing Proxy",
+        "manualDescription": "Select from your configured proxies",
+        "addProxy": "Add Proxy",
+        "addProxyDescription": "Create a new proxy configuration"
+      },
+      "step3": {
+        "review": "Review",
+        "reviewDescription": "Review your profile configuration before creating",
+        "summary": "Profile Summary",
+        "profileName": "Profile Name",
+        "browser": "Browser",
+        "proxy": "Proxy",
+        "proxyNone": "None (Direct connection)"
+      }
     }
   },
   "deleteDialog": {
@@ -1134,7 +1194,7 @@
     "launchHook": {
       "title": "URL del hook de inicio",
       "label": "URL del hook de inicio",
-      "description": "Donut Browser enviará una solicitud GET a esta URL cada vez que se inicie el perfil.",
+      "description": "Dudu Browser enviará una solicitud GET a esta URL cada vez que se inicie el perfil.",
       "placeholder": "https://example.com/hooks/profile-launch",
       "invalidUrlHint": "Introduce una URL válida http:// o https://."
     },
@@ -1189,7 +1249,8 @@
     },
     "fingerprint": {
       "notSupported": "La edición de huellas digitales solo está disponible para perfiles Camoufox y Wayfern."
-    }
+    },
+    "quickActions": ""
   },
   "extensions": {
     "title": "Extensiones",
@@ -1380,7 +1441,7 @@
     "profileFolderPath": "Ruta de la carpeta del perfil:",
     "profileFolderPlaceholder": "Introduce la ruta completa a la carpeta del perfil",
     "browseFolderTitle": "Buscar carpeta",
-    "examplePaths": "Rutas de ejemplo:",
+    "examplePaths": "Rutas de ejemplo:\nmacOS: ~/Library/Application Support/Chromium/Default\nWindows: %LOCALAPPDATA%\\Chromium\\User Data\\Default\nLinux: ~/.config/chromium/Default",
     "selectFolderTitle": "Seleccionar carpeta de perfil",
     "folderDialogFailed": "Error al abrir el diálogo de carpeta",
     "detectFailed": "Error al detectar los perfiles de navegador existentes",
@@ -1394,7 +1455,21 @@
     "noProxy": "Sin proxy",
     "nextButton": "Siguiente",
     "importButton": "Importar",
-    "importedAs": "Este perfil se importará como un perfil de {{browser}}."
+    "importedAs": "Este perfil se importará como un perfil de {{browser}}.",
+    "archiveImport": "Archivo Dudu",
+    "archiveTitle": "Importar archivo de perfiles Dudu",
+    "archivePath": "Archivo:",
+    "archivePlaceholder": "Elige un ZIP de exportación de perfiles Dudu",
+    "browseArchiveTitle": "Buscar archivo",
+    "selectArchiveTitle": "Seleccionar archivo de perfiles Dudu",
+    "archiveZipFilter": "Archivo ZIP",
+    "archiveDialogFailed": "No se pudo abrir el diálogo de archivo",
+    "selectArchive": "Elige primero un archivo de perfiles Dudu.",
+    "archiveInspecting": "Leyendo archivo...",
+    "archivePreviewCount": "{{count}} perfil(es) listos para importar",
+    "archiveVersion": "Exportado por v{{version}}",
+    "archiveRenamedFrom": "Renombrado desde {{name}}",
+    "archiveImportedSuccess": "{{count}} perfil(es) importados"
   },
   "syncTooltips": {
     "syncing": "Sincronizando...",
@@ -1537,7 +1612,7 @@
   },
   "wayfernTerms": {
     "title": "Términos y condiciones de Wayfern",
-    "description": "Antes de usar Donut Browser, debes leer y aceptar los Términos y Condiciones de Wayfern.",
+    "description": "Antes de usar Dudu Browser, debes leer y aceptar los Términos y Condiciones de Wayfern.",
     "reviewLabel": "Por favor, revisa los Términos y Condiciones en:",
     "agreeNotice": "Al hacer clic en \"Acepto\", aceptas estos términos.",
     "acceptButton": "Acepto",
@@ -1545,21 +1620,13 @@
     "acceptFailed": "Error al aceptar los términos",
     "tryAgain": "Por favor, inténtalo de nuevo"
   },
-  "commercialTrial": {
-    "title": "Periodo de prueba comercial expirado",
-    "description": "Tu periodo de prueba comercial de 2 semanas ha terminado.",
-    "body": "Si usas Donut Browser con fines comerciales, debes adquirir una licencia comercial para continuar. Puedes seguir usándolo de forma personal gratis.",
-    "understandButton": "Entendido",
-    "failed": "Error al guardar el reconocimiento",
-    "tryAgain": "Por favor, inténtalo de nuevo"
-  },
   "permissionDialog": {
     "titleMicrophone": "Se requiere acceso al micrófono",
     "titleCamera": "Se requiere acceso a la cámara",
-    "descMicrophone": "Donut Browser necesita acceso a tu micrófono para activar la funcionalidad de micrófono en los navegadores. Cada sitio web que quiera usar tu micrófono te lo pedirá individualmente.",
-    "descCamera": "Donut Browser necesita acceso a tu cámara para activar la funcionalidad de cámara en los navegadores. Cada sitio web que quiera usar tu cámara te lo pedirá individualmente.",
-    "grantedMicrophone": "¡Permiso concedido! Los navegadores lanzados desde Donut Browser ya pueden acceder a tu micrófono.",
-    "grantedCamera": "¡Permiso concedido! Los navegadores lanzados desde Donut Browser ya pueden acceder a tu cámara.",
+    "descMicrophone": "Dudu Browser necesita acceso a tu micrófono para activar la funcionalidad de micrófono en los navegadores. Cada sitio web que quiera usar tu micrófono te lo pedirá individualmente.",
+    "descCamera": "Dudu Browser necesita acceso a tu cámara para activar la funcionalidad de cámara en los navegadores. Cada sitio web que quiera usar tu cámara te lo pedirá individualmente.",
+    "grantedMicrophone": "¡Permiso concedido! Los navegadores lanzados desde Dudu Browser ya pueden acceder a tu micrófono.",
+    "grantedCamera": "¡Permiso concedido! Los navegadores lanzados desde Dudu Browser ya pueden acceder a tu cámara.",
     "notGrantedMicrophone": "Permiso no concedido. Haz clic en el botón para solicitar acceso a tu micrófono.",
     "notGrantedCamera": "Permiso no concedido. Haz clic en el botón para solicitar acceso a tu cámara.",
     "doneButton": "Hecho",
@@ -1672,7 +1739,7 @@
   },
   "appUpdate": {
     "toast": {
-      "updateFailed": "Error al actualizar Donut Browser",
+      "updateFailed": "Error al actualizar Dudu Browser",
       "restartFailed": "Error al reiniciar",
       "updateReady": "Actualización lista, reinicia para aplicar",
       "manualDownloadRequired": "Descarga manual requerida",
@@ -1756,7 +1823,7 @@
     },
     "warnings": {
       "forgetWarningTitle": "Importante: esta contraseña no se puede recuperar",
-      "forgetWarningBody": "Donut Browser no puede restablecer, recuperar ni omitir esta contraseña. Si la olvidas, perderás permanentemente el acceso a los datos de este perfil."
+      "forgetWarningBody": "Dudu Browser no puede restablecer, recuperar ni omitir esta contraseña. Si la olvidas, perderás permanentemente el acceso a los datos de este perfil."
     },
     "modes": {
       "set": "Establecer",
@@ -1792,7 +1859,13 @@
     "invalidLaunchHookUrl": "URL del hook de inicio no válida. Usa una URL completa http:// o https://.",
     "cookieDbLocked": "No se pudieron leer las cookies — la base de datos está bloqueada. Cierra el navegador e inténtalo de nuevo.",
     "cookieDbUnavailable": "No se pudieron leer las cookies — el almacén de cookies no está disponible.",
-    "selfHostedRequiresLogout": "Cierra sesión en tu cuenta de Donut antes de configurar un servidor autoalojado."
+    "selfHostedRequiresLogout": "Cierra sesión en tu cuenta de Dudu antes de configurar un servidor autoalojado.",
+    "profileExportEmpty": "Selecciona al menos un perfil para exportar.",
+    "invalidExportDestination": "Elige un destino de exportación válido.",
+    "profileExportFailed": "Error al exportar perfiles: {{detail}}",
+    "profileImportEmpty": "El archivo seleccionado no contiene perfiles.",
+    "invalidImportArchive": "Elige un archivo de exportación de perfiles Dudu válido.",
+    "profileImportFailed": "Error al importar perfiles: {{detail}}"
   },
   "rail": {
     "profiles": "Perfiles",
@@ -1866,8 +1939,8 @@
     },
     "selfHosted": {
       "title": "Servidor de sincronización autoalojado",
-      "description": "Conecta Donut a tu propio servidor donut-sync para sincronizar perfiles, proxies, grupos y extensiones sin usar la nube alojada.",
-      "disabledWhileLoggedIn": "La sincronización autoalojada no está disponible mientras estás conectado a tu cuenta de Donut. Cierra sesión para usar un servidor personalizado.",
+      "description": "Conecta Dudu a tu propio servidor dudu-sync para sincronizar perfiles, proxies, grupos y extensiones sin usar la nube alojada.",
+      "disabledWhileLoggedIn": "La sincronización autoalojada no está disponible mientras estás conectado a tu cuenta de Dudu. Cierra sesión para usar un servidor personalizado.",
       "connectionStatus": "Conexión:",
       "statusUnknown": "Sin probar",
       "testConnection": "Probar conexión",
@@ -1904,5 +1977,53 @@
     "goIntegrations": "Ir a Integraciones",
     "goAccount": "Ir a Cuenta",
     "goSettings": "Ir a Configuración"
+  },
+  "sidebar": {
+    "profileCount": "{{count}} profiles",
+    "createProfile": "Create Profile"
+  },
+  "dashboard": {
+    "empty": {
+      "title": "Aún no hay perfiles",
+      "description": "Crea tu primer perfil de navegador aislado para comenzar con la navegación segura y privada.",
+      "createFirst": "Crear Primer Perfil",
+      "tipTotalIsolation": "Aislamiento Total",
+      "tipTotalIsolationDesc": "Cada perfil tiene huellas digitales únicas y almacenamiento separado.",
+      "tipProxySupport": "Soporte de Proxy",
+      "tipProxySupportDesc": "Vincula proxies específicos a perfiles para acceso regional.",
+      "tipSmartFingerprints": "Huellas Inteligentes",
+      "tipSmartFingerprintsDesc": "Genera automáticamente parámetros de navegador realistas."
+    },
+    "grid": {
+      "title": "Perfiles de Navegador",
+      "description": "Gestiona tus entornos de navegación aislados de forma segura.",
+      "empty": "No se encontraron perfiles.",
+      "filter": "Filtrar"
+    },
+    "viewToggle": {
+      "grid": "Vista cuadrícula",
+      "list": "Vista lista"
+    }
+  },
+  "profileCard": {
+    "run": "Ejecutar Perfil",
+    "stop": "Detener",
+    "proxyActive": "Proxy Activo",
+    "proxyError": "Error de Proxy",
+    "noProxy": "Sin Proxy",
+    "noTags": "Sin etiquetas"
+  },
+  "onboarding": {
+    "title": "Bienvenido a Dudu Browser",
+    "subtitle": "Cree entornos de navegación aislados con huellas digitales únicas, soporte de proxy y sincronización en la nube.",
+    "getStarted": "Comenzar",
+    "trust": {
+      "privacy": "Su privacidad es nuestra prioridad",
+      "encryption": "Sincronización cifrada de extremo a extremo",
+      "opensource": "Código abierto y auditable",
+      "privacyDesc": "Nunca rastreamos su actividad de navegación.",
+      "encryptionDesc": "Sus datos se cifran antes de salir de su dispositivo.",
+      "opensourceDesc": "Nuestro código está disponible públicamente para revisión."
+    }
   }
 }

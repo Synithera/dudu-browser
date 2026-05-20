@@ -4,7 +4,7 @@
  *
  * This script:
  * 1. Downloads and starts MinIO (S3-compatible storage)
- * 2. Builds and starts donut-sync server
+ * 2. Builds and starts dudu-sync server
  * 3. Runs the Rust sync e2e tests
  * 4. Cleans up all processes
  *
@@ -169,12 +169,12 @@ async function startMinio(minioBin) {
   return proc;
 }
 
-async function buildDonutSync() {
-  log("Building donut-sync...");
+async function buildDuduSync() {
+  log("Building dudu-sync...");
   // `nest build` runs incremental tsc, which silently skips emit when
   // tsconfig.build.tsbuildinfo says nothing changed — even if dist/ was
   // wiped. Drop the cache so we always produce a fresh dist.
-  const syncDir = path.join(ROOT_DIR, "donut-sync");
+  const syncDir = path.join(ROOT_DIR, "dudu-sync");
   await rm(path.join(syncDir, "tsconfig.build.tsbuildinfo"), {
     force: true,
   });
@@ -184,16 +184,16 @@ async function buildDonutSync() {
     stdio: process.env.VERBOSE ? "inherit" : "ignore",
   });
   if (!existsSync(path.join(syncDir, "dist", "main.js"))) {
-    throw new Error("donut-sync build did not produce dist/main.js");
+    throw new Error("dudu-sync build did not produce dist/main.js");
   }
-  log("donut-sync built");
+  log("dudu-sync built");
 }
 
-async function startDonutSync() {
-  log(`Starting donut-sync on port ${SYNC_PORT}...`);
+async function startDuduSync() {
+  log(`Starting dudu-sync on port ${SYNC_PORT}...`);
 
   const proc = spawn("node", ["dist/main.js"], {
-    cwd: path.join(ROOT_DIR, "donut-sync"),
+    cwd: path.join(ROOT_DIR, "dudu-sync"),
     env: {
       ...process.env,
       PORT: String(SYNC_PORT),
@@ -201,7 +201,7 @@ async function startDonutSync() {
       S3_ENDPOINT: `http://localhost:${MINIO_PORT}`,
       S3_ACCESS_KEY_ID: "minioadmin",
       S3_SECRET_ACCESS_KEY: "minioadmin",
-      S3_BUCKET: "donut-sync-test",
+      S3_BUCKET: "dudu-sync-test",
       S3_FORCE_PATH_STYLE: "true",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -211,22 +211,22 @@ async function startDonutSync() {
 
   proc.stdout.on("data", (data) => {
     if (process.env.VERBOSE) {
-      console.log(`[donut-sync] ${data.toString().trim()}`);
+      console.log(`[dudu-sync] ${data.toString().trim()}`);
     }
   });
 
   proc.stderr.on("data", (data) => {
     if (process.env.VERBOSE) {
-      console.error(`[donut-sync] ${data.toString().trim()}`);
+      console.error(`[dudu-sync] ${data.toString().trim()}`);
     }
   });
 
   proc.on("error", (err) => {
-    error(`donut-sync error: ${err.message}`);
+    error(`dudu-sync error: ${err.message}`);
   });
 
   await waitForHealth(`http://localhost:${SYNC_PORT}/health`, 30000);
-  log("donut-sync is ready");
+  log("dudu-sync is ready");
 
   return proc;
 }
@@ -311,8 +311,8 @@ async function main() {
   try {
     const minioBin = await ensureMinioBinary();
     await startMinio(minioBin);
-    await buildDonutSync();
-    await startDonutSync();
+    await buildDuduSync();
+    await startDuduSync();
 
     const exitCode = await runTests();
 

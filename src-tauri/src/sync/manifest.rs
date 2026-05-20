@@ -51,7 +51,7 @@ pub const DEFAULT_EXCLUDE_PATTERNS: &[&str] = &[
   "**/DawnWebGPUCache/**",
   "**/BrowserMetrics*",
   "**/.DS_Store",
-  ".donut-sync/**",
+  ".dudu-sync/**",
   // Local-only marker recording when Wayfern last refreshed this profile's
   // fingerprint. Each device decides its own refresh cadence, so syncing
   // this would cause one device's refresh to silence others.
@@ -530,7 +530,7 @@ pub fn compute_diff(local: &SyncManifest, remote: Option<&SyncManifest>) -> Mani
 
 /// Get the path to the hash cache file for a profile
 pub fn get_cache_path(profile_dir: &Path) -> std::path::PathBuf {
-  profile_dir.join(".donut-sync").join("cache.json")
+  profile_dir.join(".dudu-sync").join("cache.json")
 }
 
 #[cfg(test)]

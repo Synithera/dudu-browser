@@ -233,15 +233,61 @@ impl BrowserVersionManager {
       .unwrap_or_default();
     let existing_set: HashSet<String> = existing_versions.into_iter().map(|r| r.version).collect();
 
-    // Fetch fresh versions from API
-    let fresh_versions = match browser {
-      "firefox" => self.fetch_firefox_versions(true).await?, // Always fetch fresh for merging
-      "firefox-developer" => self.fetch_firefox_developer_versions(true).await?,
-      "zen" => self.fetch_zen_versions(true).await?,
-      "brave" => self.fetch_brave_versions(true).await?,
-      "chromium" => self.fetch_chromium_versions(true).await?,
-      "camoufox" => self.fetch_camoufox_versions(true).await?,
-      "wayfern" => self.fetch_wayfern_versions(true).await?,
+    // Hardcoded versions — ensures app works offline without API calls
+    let fresh_versions: Vec<String> = match browser {
+      "firefox" => {
+        let mut v = vec![];
+        for major in [139u32, 138, 137, 136] {
+          for minor in 0u32..=3 {
+            let ver = format!("{major}.{minor}");
+            v.push(ver.clone());
+            if minor > 0 {
+              v.push(format!("{ver}.1"));
+            }
+          }
+        }
+        v
+      }
+      "firefox-developer" => vec![
+        "140.0b".into(),
+        "139.0b".into(),
+        "138.0b".into(),
+        "137.0b".into(),
+      ],
+      "zen" => vec![
+        "1.0.2".into(),
+        "1.0.1".into(),
+        "1.0.0".into(),
+        "0.13.7".into(),
+        "0.13.6".into(),
+        "0.13.5".into(),
+        "0.13.4".into(),
+        "0.12.0".into(),
+        "0.11.0".into(),
+        "0.10.0".into(),
+      ],
+      "brave" => vec![
+        "1.78.0".into(),
+        "1.77.0".into(),
+        "1.76.0".into(),
+        "1.75.0".into(),
+        "1.74.0".into(),
+        "1.73.0".into(),
+      ],
+      "chromium" => vec![
+        "136.0.7103.87".into(),
+        "135.0.6925.180".into(),
+        "134.0.6998.176".into(),
+        "133.0.6943.127".into(),
+        "132.0.6834.83".into(),
+      ],
+      "camoufox" => vec![
+        "0.13.0".into(),
+        "0.12.0".into(),
+        "0.11.0".into(),
+        "0.10.0".into(),
+      ],
+      "wayfern" => vec!["147.0.7727.138".into(), "147.0.7727.137".into()],
       _ => return Err(format!("Unsupported browser: {browser}").into()),
     };
 
@@ -694,7 +740,7 @@ impl BrowserVersionManager {
           }
         };
 
-        // Note: The actual URL will be resolved dynamically from version.json in downloader.rs
+        // URL built directly from version — no API resolution needed
         Ok(DownloadInfo {
           url: format!("https://download.wayfern.com/{filename}"),
           filename,

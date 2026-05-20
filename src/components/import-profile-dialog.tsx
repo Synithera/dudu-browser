@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FaFolder } from "react-icons/fa";
+import { FaFileArchive, FaFolder } from "react-icons/fa";
 import { toast } from "sonner";
 import { LoadingButton } from "@/components/loading-button";
 import { SharedCamoufoxConfigForm } from "@/components/shared-camoufox-config-form";
@@ -34,9 +34,16 @@ import {
 import { WayfernConfigForm } from "@/components/wayfern-config-form";
 import { useBrowserSupport } from "@/hooks/use-browser-support";
 import { useProxyEvents } from "@/hooks/use-proxy-events";
+import { translateBackendError } from "@/lib/backend-errors";
 import { getBrowserDisplayName, getBrowserIcon } from "@/lib/browser-utils";
 import { cn } from "@/lib/utils";
-import type { CamoufoxConfig, DetectedProfile, WayfernConfig } from "@/types";
+import type {
+  CamoufoxConfig,
+  DetectedProfile,
+  ImportProfilesResult,
+  ProfileExportPreview,
+  WayfernConfig,
+} from "@/types";
 import { RippleButton } from "./ui/ripple";
 
 const getMappedBrowser = (browser: string): "camoufox" | "wayfern" => {
@@ -44,6 +51,8 @@ const getMappedBrowser = (browser: string): "camoufox" | "wayfern" => {
     return "camoufox";
   return "wayfern";
 };
+
+type ImportMode = "auto-detect" | "manual" | "archive";
 
 interface ImportProfileDialogProps {
   isOpen: boolean;
@@ -64,9 +73,7 @@ export function ImportProfileDialog({
   );
   const [isLoading, setIsLoading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
-  const [importMode, setImportMode] = useState<"auto-detect" | "manual">(
-    "auto-detect",
-  );
+  const [importMode, setImportMode] = useState<ImportMode>("auto-detect");
   const [currentStep, setCurrentStep] = useState<"select" | "configure">(
     "select",
   );
@@ -87,11 +94,19 @@ export function ImportProfileDialog({
   const [manualProfilePath, setManualProfilePath] = useState("");
   const [manualProfileName, setManualProfileName] = useState("");
 
+  // Dudu archive import state
+  const [archivePath, setArchivePath] = useState("");
+  const [archivePreview, setArchivePreview] =
+    useState<ProfileExportPreview | null>(null);
+  const [isInspectingArchive, setIsInspectingArchive] = useState(false);
+
   const { supportedBrowsers, isLoading: isLoadingSupport } =
     useBrowserSupport();
   const { storedProxies } = useProxyEvents();
 
-  const importableBrowsers = supportedBrowsers;
+  const importableBrowsers = supportedBrowsers.filter(
+    (browser) => browser === "wayfern",
+  );
 
   const loadDetectedProfiles = useCallback(async () => {
     setIsLoading(true);
@@ -140,7 +155,77 @@ export function ImportProfileDialog({
     }
   };
 
+  const inspectArchive = useCallback(
+    async (path: string) => {
+      setIsInspectingArchive(true);
+      setArchivePreview(null);
+      try {
+        const preview = await invoke<ProfileExportPreview>(
+          "inspect_profile_export",
+          { archivePath: path },
+        );
+        setArchivePreview(preview);
+      } catch (error) {
+        console.error("Failed to inspect profile archive:", error);
+        toast.error(translateBackendError(t, error));
+      } finally {
+        setIsInspectingArchive(false);
+      }
+    },
+    [t],
+  );
+
+  const handleBrowseArchive = useCallback(async () => {
+    try {
+      const selected = await open({
+        multiple: false,
+        title: t("importProfile.selectArchiveTitle"),
+        filters: [
+          {
+            name: t("importProfile.archiveZipFilter"),
+            extensions: ["zip"],
+          },
+        ],
+      });
+
+      const selectedPath = Array.isArray(selected) ? selected[0] : selected;
+      if (selectedPath && typeof selectedPath === "string") {
+        setArchivePath(selectedPath);
+        await inspectArchive(selectedPath);
+      }
+    } catch (error) {
+      console.error("Failed to open archive dialog:", error);
+      toast.error(t("importProfile.archiveDialogFailed"));
+    }
+  }, [inspectArchive, t]);
+
   const handleImport = useCallback(async () => {
+    if (importMode === "archive") {
+      if (!archivePath.trim() || !archivePreview) {
+        toast.error(t("importProfile.selectArchive"));
+        return;
+      }
+
+      setIsImporting(true);
+      try {
+        const result = await invoke<ImportProfilesResult>("import_profiles", {
+          archivePath: archivePath.trim(),
+        });
+        toast.success(
+          t("importProfile.archiveImportedSuccess", {
+            count: result.imported_count,
+          }),
+        );
+        onClose();
+      } catch (error) {
+        console.error("Failed to import profile archive:", error);
+        toast.error(translateBackendError(t, error));
+      } finally {
+        setIsImporting(false);
+      }
+      return;
+    }
+
     let sourcePath: string;
     let browserType: string;
     let newProfileName: string;
@@ -215,6 +300,8 @@ export function ImportProfileDialog({
     }
   }, [
     importMode,
+    archivePath,
+    archivePreview,
     selectedDetectedProfile,
     autoDetectProfileName,
     detectedProfiles,
@@ -239,6 +326,9 @@ export function ImportProfileDialog({
     setManualBrowserType(null);
     setManualProfilePath("");
     setManualProfileName("");
+    setArchivePath("");
+    setArchivePreview(null);
+    setIsInspectingArchive(false);
     if (detectedProfiles.length > 0) {
       setImportMode("auto-detect");
     } else {
@@ -269,6 +359,16 @@ export function ImportProfileDialog({
     }
     return null;
   }, [importMode, selectedProfile, manualBrowserType]);
+
+  const canImportArchive = useMemo(
+    () =>
+      importMode === "archive" &&
+      !!archivePath.trim() &&
+      !!archivePreview &&
+      archivePreview.profiles.length > 0 &&
+      !isInspectingArchive,
+    [importMode, archivePath, archivePreview, isInspectingArchive],
+  );
 
   const canProceedToNext = useMemo(() => {
     if (importMode === "auto-detect") {
@@ -312,9 +412,7 @@ export function ImportProfileDialog({
           {currentStep === "select" && (
             <AnimatedTabs
               value={importMode}
-              onValueChange={(v) =>
-                setImportMode(v as "auto-detect" | "manual")
-              }
+              onValueChange={(v) => setImportMode(v as ImportMode)}
               className="flex flex-col gap-6"
             >
               <AnimatedTabsList>
@@ -323,6 +421,9 @@ export function ImportProfileDialog({
                 </AnimatedTabsTrigger>
                 <AnimatedTabsTrigger value="manual" disabled={isLoading}>
                   {t("importProfile.manualImport")}
+                </AnimatedTabsTrigger>
+                <AnimatedTabsTrigger value="archive" disabled={isLoading}>
+                  {t("importProfile.archiveImport")}
                 </AnimatedTabsTrigger>
               </AnimatedTabsList>
 
@@ -508,15 +609,8 @@ export function ImportProfileDialog({
                           <FaFolder className="size-4" />
                         </Button>
                       </div>
-                      <p className="mt-2 text-xs text-muted-foreground">
+                      <p className="mt-2 whitespace-pre-line text-xs text-muted-foreground">
                         {t("importProfile.examplePaths")}
-                        <br />
-                        macOS: ~/Library/Application
-                        Support/Firefox/Profiles/xxx.default
-                        <br />
-                        Windows: %APPDATA%\Mozilla\Firefox\Profiles\xxx.default
-                        <br />
-                        Linux: ~/.mozilla/firefox/xxx.default
                       </p>
                     </div>
 
@@ -536,6 +630,91 @@ export function ImportProfileDialog({
                       />
                     </div>
                   </div>
+                </div>
+              </AnimatedTabsContent>
+
+              <AnimatedTabsContent value="archive">
+                <div className="space-y-4">
+                  <h3 className="text-lg font-medium">
+                    {t("importProfile.archiveTitle")}
+                  </h3>
+
+                  <div>
+                    <Label htmlFor="archive-path" className="mb-2">
+                      {t("importProfile.archivePath")}
+                    </Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="archive-path"
+                        value={archivePath}
+                        readOnly
+                        placeholder={t("importProfile.archivePlaceholder")}
+                      />
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => void handleBrowseArchive()}
+                        title={t("importProfile.browseArchiveTitle")}
+                      >
+                        <FaFileArchive className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {isInspectingArchive ? (
+                    <div className="py-8 text-center">
+                      <p className="text-muted-foreground">
+                        {t("importProfile.archiveInspecting")}
+                      </p>
+                    </div>
+                  ) : archivePreview ? (
+                    <div className="space-y-3 rounded-lg bg-muted p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium">
+                          {t("importProfile.archivePreviewCount", {
+                            count: archivePreview.profiles.length,
+                          })}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {t("importProfile.archiveVersion", {
+                            version: archivePreview.app_version,
+                          })}
+                        </p>
+                      </div>
+                      <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
+                        {archivePreview.profiles.map((profile) => {
+                          const IconComponent = getBrowserIcon(profile.browser);
+                          return (
+                            <div
+                              key={profile.id}
+                              className="flex items-center justify-between gap-3 rounded-md bg-background/70 px-3 py-2"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                {IconComponent && (
+                                  <IconComponent className="size-4 flex-shrink-0" />
+                                )}
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-medium">
+                                    {profile.import_name}
+                                  </p>
+                                  {profile.name_conflict && (
+                                    <p className="truncate text-xs text-muted-foreground">
+                                      {t("importProfile.archiveRenamedFrom", {
+                                        name: profile.name,
+                                      })}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <span className="flex-shrink-0 text-xs text-muted-foreground">
+                                {getBrowserDisplayName(profile.browser)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               </AnimatedTabsContent>
             </AnimatedTabs>
@@ -615,14 +794,26 @@ export function ImportProfileDialog({
                   {t("common.buttons.cancel")}
                 </RippleButton>
               )}
-              <RippleButton
-                disabled={!canProceedToNext}
-                onClick={() => {
-                  setCurrentStep("configure");
-                }}
-              >
-                {t("importProfile.nextButton")}
-              </RippleButton>
+              {importMode === "archive" ? (
+                <LoadingButton
+                  isLoading={isImporting}
+                  disabled={!canImportArchive}
+                  onClick={() => {
+                    void handleImport();
+                  }}
+                >
+                  {t("importProfile.importButton")}
+                </LoadingButton>
+              ) : (
+                <RippleButton
+                  disabled={!canProceedToNext}
+                  onClick={() => {
+                    setCurrentStep("configure");
+                  }}
+                >
+                  {t("importProfile.nextButton")}
+                </RippleButton>
+              )}
             </>
           ) : (
             <>

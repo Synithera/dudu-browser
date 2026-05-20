@@ -6,9 +6,16 @@ import Color from "color";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BsCamera, BsMic } from "react-icons/bs";
+import { LuCloud, LuExternalLink, LuSettings, LuUser } from "react-icons/lu";
 import { DnsBlocklistDialog } from "@/components/dns-blocklist-dialog";
 import { LoadingButton } from "@/components/loading-button";
 import { useTheme } from "@/components/theme-provider";
+import {
+  AnimatedTabs,
+  AnimatedTabsContent,
+  AnimatedTabsList,
+  AnimatedTabsTrigger,
+} from "@/components/ui/animated-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,7 +51,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
-import { useCommercialTrial } from "@/hooks/use-commercial-trial";
 import { useLanguage } from "@/hooks/use-language";
 import type { PermissionType } from "@/hooks/use-permissions";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -67,6 +73,7 @@ interface AppSettings {
   api_token?: string;
   disable_auto_updates?: boolean;
   keep_decrypted_profiles_in_ram?: boolean;
+  search_engine?: string;
 }
 
 interface CustomThemeState {
@@ -80,12 +87,11 @@ interface PermissionInfo {
   description: string;
 }
 
-// Version update progress toasts are handled globally via useVersionUpdater
-
 interface SettingsDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onIntegrationsOpen?: () => void;
+  onSyncOpen?: () => void;
   subPage?: boolean;
 }
 
@@ -93,6 +99,7 @@ export function SettingsDialog({
   isOpen,
   onClose,
   onIntegrationsOpen,
+  onSyncOpen,
   subPage,
 }: SettingsDialogProps) {
   const [settings, setSettings] = useState<AppSettings>({
@@ -102,6 +109,7 @@ export function SettingsDialog({
     api_enabled: false,
     api_port: 10108,
     api_token: undefined,
+    search_engine: "google",
   });
   const [originalSettings, setOriginalSettings] = useState<AppSettings>({
     set_as_default_browser: false,
@@ -110,6 +118,7 @@ export function SettingsDialog({
     api_enabled: false,
     api_port: 10108,
     api_token: undefined,
+    search_engine: "google",
   });
   const [customThemeState, setCustomThemeState] = useState<CustomThemeState>({
     selectedThemeId: null,
@@ -150,13 +159,6 @@ export function SettingsDialog({
     isMicrophoneAccessGranted,
     isCameraAccessGranted,
   } = usePermissions();
-  const { trialStatus } = useCommercialTrial();
-  const { user: cloudUser } = useCloudAuth();
-  // Encryption is available to everyone except team members who aren't owners
-  const canUseEncryption =
-    cloudUser == null ||
-    cloudUser.plan !== "team" ||
-    cloudUser.teamRole === "owner";
   const {
     currentLanguage,
     changeLanguage,
@@ -165,6 +167,18 @@ export function SettingsDialog({
   } = useLanguage();
   const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
   const [originalLanguage, setOriginalLanguage] = useState<string | null>(null);
+
+  // Cloud auth for Account tab
+  const { user, isLoggedIn, isLoading: isCloudLoading } = useCloudAuth();
+
+  // Sync settings for Sync tab
+  const [syncServerUrl, setSyncServerUrl] = useState("");
+  const [syncToken, setSyncToken] = useState("");
+  const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<
+    "unknown" | "testing" | "connected" | "error"
+  >("unknown");
+  const [isSavingSync, setIsSavingSync] = useState(false);
 
   const getPermissionIcon = useCallback((type: PermissionType) => {
     switch (type) {
@@ -243,7 +257,6 @@ export function SettingsDialog({
           colors: merged.custom_theme,
         });
       } else if (merged.theme === "custom") {
-        // Initialize with Tokyo Night if no custom theme exists
         setCustomThemeState({
           selectedThemeId: "tokyo-night",
           colors: tokyoNightTheme.colors,
@@ -275,6 +288,19 @@ export function SettingsDialog({
     }
   }, []);
 
+  const loadSyncSettings = useCallback(async () => {
+    try {
+      const syncSettings = await invoke<{
+        sync_server_url?: string;
+        sync_token?: string;
+      }>("get_sync_settings");
+      setSyncServerUrl(syncSettings.sync_server_url ?? "");
+      setSyncToken(syncSettings.sync_token ?? "");
+    } catch (error) {
+      console.error("Failed to load sync settings:", error);
+    }
+  }, []);
+
   const applyCustomTheme = useCallback((vars: Record<string, string>) => {
     const root = document.documentElement;
     Object.entries(vars).forEach(([k, v]) => {
@@ -293,7 +319,6 @@ export function SettingsDialog({
     setIsLoadingPermissions(true);
     try {
       if (!isMacOS) {
-        // On non-macOS platforms, don't show permissions
         setPermissions([]);
         return;
       }
@@ -349,9 +374,7 @@ export function SettingsDialog({
     setIsClearingCache(true);
     try {
       await invoke("clear_all_version_cache_and_refetch");
-      // Also clear traffic stats cache
       await invoke("clear_all_traffic_stats");
-      // Don't show immediate success toast - let the version update progress events handle it
     } catch (error) {
       console.error("Failed to clear cache:", error);
       showErrorToast(t("settings.advanced.clearCacheFailed"), {
@@ -383,10 +406,55 @@ export function SettingsDialog({
     [getPermissionDisplayName, requestPermission, t],
   );
 
+  const handleTestSyncConnection = useCallback(async () => {
+    if (!syncServerUrl) {
+      showErrorToast(t("sync.config.serverUrlRequired"));
+      return;
+    }
+    setIsTestingConnection(true);
+    setConnectionStatus("testing");
+    try {
+      const healthUrl = `${syncServerUrl.replace(/\/$/, "")}/health`;
+      const response = await fetch(healthUrl);
+      if (response.ok) {
+        setConnectionStatus("connected");
+        showSuccessToast(t("sync.config.connectionSuccess"));
+      } else {
+        setConnectionStatus("error");
+        showErrorToast(t("sync.config.serverError"));
+      }
+    } catch {
+      setConnectionStatus("error");
+      showErrorToast(t("sync.config.connectFailed"));
+    } finally {
+      setIsTestingConnection(false);
+    }
+  }, [syncServerUrl, t]);
+
+  const handleSaveSyncSettings = useCallback(async () => {
+    setIsSavingSync(true);
+    try {
+      await invoke("save_sync_settings", {
+        syncServerUrl: syncServerUrl || null,
+        syncToken: syncToken || null,
+      });
+      try {
+        await invoke("restart_sync_service");
+      } catch (e) {
+        console.error("Failed to restart sync service:", e);
+      }
+      showSuccessToast(t("sync.config.settingsSaved"));
+    } catch (error) {
+      console.error("Failed to save sync settings:", error);
+      showErrorToast(String(error));
+    } finally {
+      setIsSavingSync(false);
+    }
+  }, [syncServerUrl, syncToken, t]);
+
   const handleSave = useCallback(async () => {
     setIsSaving(true);
     try {
-      // Update settings with current custom theme state
       let settingsToSave: AppSettings = {
         ...settings,
         custom_theme:
@@ -395,42 +463,18 @@ export function SettingsDialog({
             : settings.custom_theme,
       };
 
-      console.log("[settings-dialog] Saving settings:", {
-        theme: settingsToSave.theme,
-        hasCustomTheme: !!settingsToSave.custom_theme,
-        customThemeKeys: settingsToSave.custom_theme
-          ? Object.keys(settingsToSave.custom_theme).length
-          : 0,
-      });
-
       const savedSettings = await invoke<AppSettings>("save_app_settings", {
         settings: settingsToSave,
       });
 
-      console.log("[settings-dialog] Saved settings response:", {
-        theme: savedSettings.theme,
-        hasCustomTheme: !!savedSettings.custom_theme,
-        customThemeKeys: savedSettings.custom_theme
-          ? Object.keys(savedSettings.custom_theme).length
-          : 0,
-      });
-
-      // Update settings with any generated tokens
       setSettings(savedSettings);
       settingsToSave = savedSettings;
-      // Pass the actual theme value through. Calling setTheme("dark") here
-      // when the user is on "custom" pushes the provider state to "dark",
-      // which triggers its clear-custom-vars effect and wipes the CSS
-      // variables we set just below — that's the bug where saving a custom
-      // theme made it disappear until the app was restarted.
       setTheme(settings.theme);
 
-      // Apply or clear custom variables only on Save
       if (settings.theme === "custom") {
         if (Object.keys(customThemeState.colors).length > 0) {
           try {
             const root = document.documentElement;
-            // Clear any previous custom vars first
             THEME_VARIABLES.forEach(({ key }) => {
               root.style.removeProperty(key as string);
             });
@@ -452,7 +496,6 @@ export function SettingsDialog({
         }
       }
 
-      // Save language if changed
       if (selectedLanguage !== originalLanguage) {
         await changeLanguage(
           selectedLanguage === "system"
@@ -497,14 +540,12 @@ export function SettingsDialog({
   );
 
   const handleClose = useCallback(() => {
-    // Restore original theme when closing without saving
     if (originalSettings.theme === "custom" && originalSettings.custom_theme) {
       applyCustomTheme(originalSettings.custom_theme);
     } else {
       clearCustomTheme();
     }
 
-    // Reset custom theme state to original
     if (originalSettings.theme === "custom" && originalSettings.custom_theme) {
       const matchingTheme = getThemeByColors(originalSettings.custom_theme);
       setCustomThemeState({
@@ -522,7 +563,6 @@ export function SettingsDialog({
     onClose,
   ]);
 
-  // Only clear custom theme when switching away from custom, don't apply live changes
   useEffect(() => {
     if (settings.theme !== "custom") {
       clearCustomTheme();
@@ -531,14 +571,12 @@ export function SettingsDialog({
 
   useEffect(() => {
     if (isOpen) {
-      loadSettings().catch((err: unknown) => {
-        console.error(err);
-      });
+      void loadSettings();
+      void loadSyncSettings();
       checkDefaultBrowserStatus().catch((err: unknown) => {
         console.error(err);
       });
 
-      // Check if we're on macOS
       const userAgent = navigator.userAgent;
       const isMac = userAgent.includes("Mac");
       setIsMacOS(isMac);
@@ -549,21 +587,24 @@ export function SettingsDialog({
         loadPermissions();
       }
 
-      // Set up interval to check default browser status
       const intervalId = setInterval(() => {
         checkDefaultBrowserStatus().catch((err: unknown) => {
           console.error(err);
         });
       }, 2000);
 
-      // Cleanup interval on component unmount or dialog close
       return () => {
         clearInterval(intervalId);
       };
     }
-  }, [isOpen, loadPermissions, checkDefaultBrowserStatus, loadSettings]);
+  }, [
+    isOpen,
+    loadPermissions,
+    checkDefaultBrowserStatus,
+    loadSettings,
+    loadSyncSettings,
+  ]);
 
-  // Initialize language selection when dialog opens or language loads
   useEffect(() => {
     if (isOpen && !isLanguageLoading) {
       setSelectedLanguage(currentLanguage);
@@ -571,7 +612,6 @@ export function SettingsDialog({
     }
   }, [isOpen, currentLanguage, isLanguageLoading]);
 
-  // Update permissions when the permission states change
   useEffect(() => {
     if (isMacOS) {
       const permissionList: PermissionInfo[] = [
@@ -597,10 +637,10 @@ export function SettingsDialog({
     getPermissionDescription,
   ]);
 
-  // Check if settings have changed (excluding default browser setting)
   const hasChanges =
     settings.theme !== originalSettings.theme ||
     settings.api_enabled !== originalSettings.api_enabled ||
+    settings.search_engine !== originalSettings.search_engine ||
     selectedLanguage !== originalLanguage ||
     (settings.theme === "custom" &&
       JSON.stringify(customThemeState.colors) !==
@@ -613,685 +653,955 @@ export function SettingsDialog({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={handleClose} subPage={subPage}>
-        <DialogContent className="max-w-md max-h-[80vh] my-8 flex flex-col">
+        <DialogContent className="max-w-2xl flex flex-col">
           {!subPage && (
             <DialogHeader className="shrink-0">
               <DialogTitle>{t("settings.title")}</DialogTitle>
             </DialogHeader>
           )}
 
-          <div
-            className={cn(
-              "grid overflow-y-auto flex-1 gap-6 min-h-0",
-              subPage ? "py-2" : "py-4",
-            )}
-          >
-            {/* Appearance Section */}
-            <div className="space-y-4">
-              <Label className="text-base font-medium">
-                {t("settings.appearance.title")}
-              </Label>
+          <AnimatedTabs defaultValue="general">
+            <AnimatedTabsList
+              className={cn(
+                "w-full",
+                subPage &&
+                  "!bg-transparent !p-0 !h-auto !rounded-none justify-start gap-4",
+              )}
+            >
+              <AnimatedTabsTrigger
+                value="general"
+                className={cn(
+                  "flex-1",
+                  subPage &&
+                    "!flex-none !rounded-none !bg-transparent !shadow-none data-[state=active]:!bg-transparent data-[state=active]:!text-foreground data-[state=active]:!shadow-none text-muted-foreground hover:text-foreground !px-1 !py-1 text-xs",
+                )}
+              >
+                {t("settings.tabs.general")}
+              </AnimatedTabsTrigger>
+              <AnimatedTabsTrigger
+                value="defaults"
+                className={cn(
+                  "flex-1",
+                  subPage &&
+                    "!flex-none !rounded-none !bg-transparent !shadow-none data-[state=active]:!bg-transparent data-[state=active]:!text-foreground data-[state=active]:!shadow-none text-muted-foreground hover:text-foreground !px-1 !py-1 text-xs",
+                )}
+              >
+                {t("settings.tabs.defaults")}
+              </AnimatedTabsTrigger>
+              <AnimatedTabsTrigger
+                value="sync"
+                className={cn(
+                  "flex-1",
+                  subPage &&
+                    "!flex-none !rounded-none !bg-transparent !shadow-none data-[state=active]:!bg-transparent data-[state=active]:!text-foreground data-[state=active]:!shadow-none text-muted-foreground hover:text-foreground !px-1 !py-1 text-xs",
+                )}
+              >
+                {t("settings.tabs.sync")}
+              </AnimatedTabsTrigger>
+              <AnimatedTabsTrigger
+                value="account"
+                className={cn(
+                  "flex-1",
+                  subPage &&
+                    "!flex-none !rounded-none !bg-transparent !shadow-none data-[state=active]:!bg-transparent data-[state=active]:!text-foreground data-[state=active]:!shadow-none text-muted-foreground hover:text-foreground !px-1 !py-1 text-xs",
+                )}
+              >
+                {t("settings.tabs.account")}
+              </AnimatedTabsTrigger>
+            </AnimatedTabsList>
 
-              <div className="grid gap-2">
-                <Label htmlFor="theme-select" className="text-sm">
-                  {t("settings.appearance.theme")}
-                </Label>
-                <Select
-                  value={settings.theme}
-                  onValueChange={(value) => {
-                    updateSetting("theme", value);
-                    if (value === "custom") {
-                      const tokyoNightTheme = getThemeById("tokyo-night");
-                      if (tokyoNightTheme) {
-                        setCustomThemeState({
-                          selectedThemeId: "tokyo-night",
-                          colors: tokyoNightTheme.colors,
-                        });
-                      }
-                    }
-                  }}
-                >
-                  <SelectTrigger id="theme-select">
-                    <SelectValue
-                      placeholder={t("settings.appearance.selectTheme")}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="light">
-                      {t("settings.appearance.light")}
-                    </SelectItem>
-                    <SelectItem value="dark">
-                      {t("settings.appearance.dark")}
-                    </SelectItem>
-                    <SelectItem value="system">
-                      {t("settings.appearance.system")}
-                    </SelectItem>
-                    <SelectItem value="custom">
-                      {t("common.labels.custom")}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                {t("settings.appearance.themeDescription")}
-              </p>
-
-              {settings.theme === "custom" && (
+            <AnimatedTabsContent value="general" className="mt-4">
+              <div className="flex flex-col gap-6 overflow-y-auto flex-1 min-h-0">
+                {/* Appearance Section */}
                 <div className="space-y-3">
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="theme-preset-select"
-                      className="text-sm font-medium"
-                    >
-                      {t("settings.appearance.themePreset")}
+                  <div className="flex items-center gap-2">
+                    <LuSettings className="size-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">
+                      {t("settings.appearance.title")}
+                    </Label>
+                  </div>
+
+                  <div className="grid gap-2 pl-6">
+                    <Label htmlFor="theme-select" className="text-xs">
+                      {t("settings.appearance.theme")}
                     </Label>
                     <Select
-                      value={customThemeState.selectedThemeId ?? "custom"}
+                      value={settings.theme}
                       onValueChange={(value) => {
+                        updateSetting("theme", value);
                         if (value === "custom") {
-                          setCustomThemeState((prev) => ({
-                            ...prev,
-                            selectedThemeId: null,
-                          }));
-                        } else {
-                          const theme = getThemeById(value);
-                          if (theme) {
+                          const tokyoNightTheme = getThemeById("tokyo-night");
+                          if (tokyoNightTheme) {
                             setCustomThemeState({
-                              selectedThemeId: value,
-                              colors: theme.colors,
+                              selectedThemeId: "tokyo-night",
+                              colors: tokyoNightTheme.colors,
                             });
                           }
                         }
                       }}
                     >
-                      <SelectTrigger id="theme-preset-select">
+                      <SelectTrigger id="theme-select" className="h-8 text-xs">
                         <SelectValue
-                          placeholder={t(
-                            "settings.appearance.selectThemePreset",
-                          )}
+                          placeholder={t("settings.appearance.selectTheme")}
                         />
                       </SelectTrigger>
                       <SelectContent>
-                        {THEMES.map((theme) => (
-                          <SelectItem key={theme.id} value={theme.id}>
-                            {theme.name}
-                          </SelectItem>
-                        ))}
+                        <SelectItem value="light">
+                          {t("settings.appearance.light")}
+                        </SelectItem>
+                        <SelectItem value="dark">
+                          {t("settings.appearance.dark")}
+                        </SelectItem>
+                        <SelectItem value="system">
+                          {t("settings.appearance.system")}
+                        </SelectItem>
                         <SelectItem value="custom">
-                          {t("settings.appearance.yourOwn")}
+                          {t("common.labels.custom")}
                         </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
-                  <div className="text-sm font-medium">
-                    {t("settings.appearance.customColors")}
-                  </div>
-                  <div className="grid grid-cols-4 gap-3">
-                    {THEME_VARIABLES.map(({ key, label }) => {
-                      const colorValue =
-                        customThemeState.colors[key] ?? "#000000";
-                      return (
-                        <div
-                          key={key}
-                          className="flex flex-col gap-1 items-center"
+                  {settings.theme === "custom" && (
+                    <div className="space-y-3 pl-6">
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="theme-preset-select"
+                          className="text-xs"
                         >
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <button
-                                type="button"
-                                aria-label={label}
-                                className="size-8 rounded-md border shadow-sm cursor-pointer"
-                                style={{ backgroundColor: colorValue }}
-                              />
-                            </PopoverTrigger>
-                            <PopoverContent
-                              className="w-[320px] p-3"
-                              sideOffset={6}
-                            >
-                              <ColorPicker
-                                className="p-3 rounded-md border shadow-sm bg-background"
-                                value={colorValue}
-                                onColorChange={([r, g, b, a]) => {
-                                  const next = Color({ r, g, b }).alpha(a);
-                                  const nextStr = next.hexa();
-                                  const newColors = {
-                                    ...customThemeState.colors,
-                                    [key]: nextStr,
-                                  };
-
-                                  // Check if colors match any preset theme
-                                  const matchingTheme =
-                                    getThemeByColors(newColors);
-
-                                  setCustomThemeState({
-                                    selectedThemeId: matchingTheme?.id ?? null,
-                                    colors: newColors,
-                                  });
-                                }}
-                              >
-                                <ColorPickerSelection className="h-36 rounded" />
-                                <div className="flex gap-3 items-center mt-3">
-                                  <ColorPickerEyeDropper />
-                                  <div className="grid gap-1 w-full">
-                                    <ColorPickerHue />
-                                    <ColorPickerAlpha />
-                                  </div>
-                                </div>
-                                <div className="flex gap-2 items-center mt-3">
-                                  <ColorPickerOutput />
-                                  <ColorPickerFormat />
-                                </div>
-                              </ColorPicker>
-                            </PopoverContent>
-                          </Popover>
-                          <div className="text-[10px] text-muted-foreground text-center leading-tight">
-                            {label}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Language Section */}
-            <div className="space-y-4">
-              <Label className="text-base font-medium">
-                {t("settings.language.title")}
-              </Label>
-
-              <div className="grid gap-2">
-                <Label htmlFor="language-select" className="text-sm">
-                  {t("settings.language.interface")}
-                </Label>
-                <Select
-                  value={selectedLanguage ?? "system"}
-                  onValueChange={(value) => {
-                    setSelectedLanguage(value);
-                  }}
-                  disabled={isLanguageLoading}
-                >
-                  <SelectTrigger id="language-select">
-                    <SelectValue
-                      placeholder={t("settings.language.selectLanguage")}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="system">
-                      {t("settings.language.systemDefault")}
-                    </SelectItem>
-                    {supportedLanguages.map((lang) => (
-                      <SelectItem key={lang.code} value={lang.code}>
-                        {lang.nativeName} ({lang.name})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                {t("settings.language.description")}
-              </p>
-            </div>
-
-            {/* Default Browser Section - hidden in portable mode */}
-            {!systemInfo?.portable && (
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <Label className="text-base font-medium">
-                    {t("settings.defaultBrowser.title")}
-                  </Label>
-                  <Badge variant={isDefaultBrowser ? "default" : "secondary"}>
-                    {isDefaultBrowser
-                      ? t("common.status.active")
-                      : t("common.status.inactive")}
-                  </Badge>
-                </div>
-
-                <LoadingButton
-                  isLoading={isSettingDefault}
-                  onClick={() => {
-                    handleSetDefaultBrowser().catch((err: unknown) => {
-                      console.error(err);
-                    });
-                  }}
-                  disabled={isDefaultBrowser}
-                  variant={isDefaultBrowser ? "outline" : "default"}
-                  className="w-full"
-                >
-                  {isDefaultBrowser
-                    ? t("settings.defaultBrowser.alreadyDefault")
-                    : t("settings.defaultBrowser.setAsDefault")}
-                </LoadingButton>
-
-                <p className="text-xs text-muted-foreground">
-                  {t("settings.defaultBrowser.description")}
-                </p>
-              </div>
-            )}
-
-            {/* Permissions Section - Only show on macOS */}
-            {isMacOS && (
-              <div className="space-y-4">
-                <Label className="text-base font-medium">
-                  {t("settings.permissions.title")}
-                </Label>
-
-                {isLoadingPermissions ? (
-                  <div className="text-sm text-muted-foreground">
-                    {t("settings.permissions.loading")}
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {permissions.map((permission) => (
-                      <div
-                        key={permission.permission_type}
-                        className="flex justify-between items-center p-3 rounded-lg border"
-                      >
-                        <div className="flex items-center gap-x-3">
-                          {getPermissionIcon(permission.permission_type)}
-                          <div>
-                            <div className="text-sm font-medium">
-                              {getPermissionDisplayName(
-                                permission.permission_type,
-                              )}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {permission.description}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-x-2">
-                          {getStatusBadge(permission.isGranted)}
-                          {!permission.isGranted && (
-                            <LoadingButton
-                              size="sm"
-                              isLoading={
-                                requestingPermission ===
-                                permission.permission_type
-                              }
-                              onClick={() => {
-                                handleRequestPermission(
-                                  permission.permission_type,
-                                ).catch((err: unknown) => {
-                                  console.error(err);
+                          {t("settings.appearance.themePreset")}
+                        </Label>
+                        <Select
+                          value={customThemeState.selectedThemeId ?? "custom"}
+                          onValueChange={(value) => {
+                            if (value === "custom") {
+                              setCustomThemeState((prev) => ({
+                                ...prev,
+                                selectedThemeId: null,
+                              }));
+                            } else {
+                              const theme = getThemeById(value);
+                              if (theme) {
+                                setCustomThemeState({
+                                  selectedThemeId: value,
+                                  colors: theme.colors,
                                 });
-                              }}
-                            >
-                              Grant
-                            </LoadingButton>
-                          )}
-                        </div>
+                              }
+                            }
+                          }}
+                        >
+                          <SelectTrigger
+                            id="theme-preset-select"
+                            className="h-8 text-xs"
+                          >
+                            <SelectValue
+                              placeholder={t(
+                                "settings.appearance.selectThemePreset",
+                              )}
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {THEMES.map((theme) => (
+                              <SelectItem key={theme.id} value={theme.id}>
+                                {theme.name}
+                              </SelectItem>
+                            ))}
+                            <SelectItem value="custom">
+                              {t("settings.appearance.yourOwn")}
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
-                    ))}
-                  </div>
-                )}
 
-                <p className="text-xs text-muted-foreground">
-                  These permissions allow browsers launched from Donut Browser
-                  to access system resources. Each website will still ask for
-                  your permission individually.
-                </p>
-              </div>
-            )}
+                      <div className="text-xs font-medium">
+                        {t("settings.appearance.customColors")}
+                      </div>
+                      <div className="grid grid-cols-4 gap-3">
+                        {THEME_VARIABLES.map(({ key, label }) => {
+                          const colorValue =
+                            customThemeState.colors[key] ?? "#000000";
+                          return (
+                            <div
+                              key={key}
+                              className="flex flex-col gap-1 items-center"
+                            >
+                              <Popover>
+                                <PopoverTrigger asChild>
+                                  <button
+                                    type="button"
+                                    aria-label={label}
+                                    className="size-8 rounded-md border shadow-sm cursor-pointer"
+                                    style={{ backgroundColor: colorValue }}
+                                  />
+                                </PopoverTrigger>
+                                <PopoverContent
+                                  className="w-[320px] p-3"
+                                  sideOffset={6}
+                                >
+                                  <ColorPicker
+                                    className="p-3 rounded-md border shadow-sm bg-background"
+                                    value={colorValue}
+                                    onColorChange={([r, g, b, a]) => {
+                                      const next = Color({ r, g, b }).alpha(a);
+                                      const nextStr = next.hexa();
+                                      const newColors = {
+                                        ...customThemeState.colors,
+                                        [key]: nextStr,
+                                      };
 
-            {/* Integrations Section */}
-            <div className="space-y-4">
-              <Label className="text-base font-medium">
-                {t("settings.integrations.title")}
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.integrations.description")}
-              </p>
-              <RippleButton
-                variant="outline"
-                className="w-full"
-                onClick={onIntegrationsOpen}
-              >
-                {t("integrations.openSettings")}
-              </RippleButton>
-            </div>
+                                      const matchingTheme =
+                                        getThemeByColors(newColors);
 
-            {/* DNS Blocklist Section */}
-            <div className="space-y-4">
-              <Label className="text-base font-medium">
-                {t("dnsBlocklist.title")}
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                {t("dnsBlocklist.settingsDescription")}
-              </p>
-              <RippleButton
-                variant="outline"
-                className="w-full"
-                onClick={() => setDnsBlocklistDialogOpen(true)}
-              >
-                {t("dnsBlocklist.manageLists")}
-              </RippleButton>
-            </div>
+                                      setCustomThemeState({
+                                        selectedThemeId:
+                                          matchingTheme?.id ?? null,
+                                        colors: newColors,
+                                      });
+                                    }}
+                                  >
+                                    <ColorPickerSelection className="h-36 rounded" />
+                                    <div className="flex gap-3 items-center mt-3">
+                                      <ColorPickerEyeDropper />
+                                      <div className="grid gap-1 w-full">
+                                        <ColorPickerHue />
+                                        <ColorPickerAlpha />
+                                      </div>
+                                    </div>
+                                    <div className="flex gap-2 items-center mt-3">
+                                      <ColorPickerOutput />
+                                      <ColorPickerFormat />
+                                    </div>
+                                  </ColorPicker>
+                                </PopoverContent>
+                              </Popover>
+                              <div className="text-[10px] text-muted-foreground text-center leading-tight">
+                                {label}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
-            {/* Sync Encryption Section */}
-            <div className="space-y-4">
-              <Label className="text-base font-medium">
-                {t("settings.encryption.title")}
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.encryption.description")}
-              </p>
-
-              {!canUseEncryption ? (
-                <p className="text-sm text-muted-foreground">
-                  {t("settings.encryption.requiresProOrOwner")}
-                </p>
-              ) : hasE2ePassword ? (
+                {/* Language Section */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <Badge variant="default">
-                      {t("settings.encryption.passwordSet")}
-                    </Badge>
-                    <span className="text-sm text-muted-foreground">
-                      {t("settings.encryption.passwordSetDescription")}
-                    </span>
+                    <LuSettings className="size-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">
+                      {t("settings.language.title")}
+                    </Label>
                   </div>
-                  <div className="flex gap-2 flex-wrap">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={isRemovingE2e}
-                      onClick={() => {
-                        setVerifyE2ePassword("");
-                        setIsVerifyE2eOpen(true);
+
+                  <div className="grid gap-2 pl-6">
+                    <Label htmlFor="language-select" className="text-xs">
+                      {t("settings.language.interface")}
+                    </Label>
+                    <Select
+                      value={selectedLanguage ?? "system"}
+                      onValueChange={(value) => {
+                        setSelectedLanguage(value);
                       }}
+                      disabled={isLanguageLoading}
                     >
-                      {t("settings.encryption.validatePassword")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={isRemovingE2e}
-                      onClick={() => {
-                        setHasE2ePassword(false);
-                        setE2ePassword("");
-                        setE2ePasswordConfirm("");
-                        setE2eError("");
-                      }}
-                    >
-                      {t("settings.encryption.changePassword")}
-                    </Button>
-                    <LoadingButton
-                      variant="destructive"
-                      size="sm"
-                      isLoading={isRemovingE2e}
-                      onClick={async () => {
-                        setIsRemovingE2e(true);
-                        try {
-                          // Await the rollover so the user sees an error if
-                          // re-syncing fails. Previously the rollover was
-                          // fire-and-forget (`void invoke(...)`) which left
-                          // half-removed state on screen with no feedback —
-                          // the source of issue #360 "completely bugged".
-                          await invoke("delete_e2e_password");
-                          setHasE2ePassword(false);
-                          try {
-                            await invoke(
-                              "rollover_encryption_for_all_entities",
-                            );
-                          } catch (rolloverErr) {
-                            console.error(
-                              "Rollover after password removal failed:",
-                              rolloverErr,
-                            );
-                            showErrorToast(String(rolloverErr));
-                          }
-                          showSuccessToast(t("settings.encryption.removed"));
-                        } catch (error) {
-                          showErrorToast(String(error));
-                        } finally {
-                          setIsRemovingE2e(false);
-                        }
-                      }}
-                    >
-                      {t("settings.encryption.removePassword")}
-                    </LoadingButton>
+                      <SelectTrigger
+                        id="language-select"
+                        className="h-8 text-xs"
+                      >
+                        <SelectValue
+                          placeholder={t("settings.language.selectLanguage")}
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="system">
+                          {t("settings.language.systemDefault")}
+                        </SelectItem>
+                        {supportedLanguages.map((lang) => (
+                          <SelectItem key={lang.code} value={lang.code}>
+                            {lang.nativeName} ({lang.name})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
-              ) : (
+
+                {/* Default Browser Section - hidden in portable mode */}
+                {!systemInfo?.portable && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <LuSettings className="size-4 text-muted-foreground" />
+                      <Label className="text-sm font-medium">
+                        {t("settings.defaultBrowser.title")}
+                      </Label>
+                      <Badge
+                        variant={isDefaultBrowser ? "default" : "secondary"}
+                      >
+                        {isDefaultBrowser
+                          ? t("common.status.active")
+                          : t("common.status.inactive")}
+                      </Badge>
+                    </div>
+
+                    <div className="pl-6">
+                      <LoadingButton
+                        isLoading={isSettingDefault}
+                        onClick={() => {
+                          void handleSetDefaultBrowser();
+                        }}
+                        disabled={isDefaultBrowser}
+                        variant={isDefaultBrowser ? "outline" : "default"}
+                        size="sm"
+                        className="text-xs"
+                      >
+                        {isDefaultBrowser
+                          ? t("settings.defaultBrowser.alreadyDefault")
+                          : t("settings.defaultBrowser.setAsDefault")}
+                      </LoadingButton>
+                    </div>
+                  </div>
+                )}
+
+                {/* Permissions Section - Only show on macOS */}
+                {isMacOS && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <LuSettings className="size-4 text-muted-foreground" />
+                      <Label className="text-sm font-medium">
+                        {t("settings.permissions.title")}
+                      </Label>
+                    </div>
+
+                    <div className="pl-6">
+                      {isLoadingPermissions ? (
+                        <div className="text-xs text-muted-foreground">
+                          {t("settings.permissions.loading")}
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {permissions.map((permission) => (
+                            <div
+                              key={permission.permission_type}
+                              className="flex justify-between items-center p-2 rounded-md border text-xs"
+                            >
+                              <div className="flex items-center gap-x-2">
+                                {getPermissionIcon(permission.permission_type)}
+                                <span>
+                                  {getPermissionDisplayName(
+                                    permission.permission_type,
+                                  )}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-x-2">
+                                {getStatusBadge(permission.isGranted)}
+                                {!permission.isGranted && (
+                                  <LoadingButton
+                                    size="sm"
+                                    isLoading={
+                                      requestingPermission ===
+                                      permission.permission_type
+                                    }
+                                    onClick={() => {
+                                      void handleRequestPermission(
+                                        permission.permission_type,
+                                      );
+                                    }}
+                                    className="h-6 text-[10px]"
+                                  >
+                                    {t("common.buttons.grant")}
+                                  </LoadingButton>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Integrations Section */}
                 <div className="space-y-3">
-                  <Input
-                    type="password"
-                    placeholder={t("settings.encryption.passwordPlaceholder")}
-                    value={e2ePassword}
-                    onChange={(e) => {
-                      setE2ePassword(e.target.value);
-                      setE2eError("");
-                    }}
-                  />
-                  <Input
-                    type="password"
-                    placeholder={t("settings.encryption.confirmPlaceholder")}
-                    value={e2ePasswordConfirm}
-                    onChange={(e) => {
-                      setE2ePasswordConfirm(e.target.value);
-                      setE2eError("");
-                    }}
-                  />
-                  {e2eError && (
-                    <p className="text-sm text-destructive">{e2eError}</p>
-                  )}
-                  <LoadingButton
-                    variant="default"
-                    size="sm"
-                    isLoading={isSavingE2e}
-                    onClick={async () => {
-                      if (e2ePassword.length < 8) {
-                        setE2eError(t("settings.encryption.passwordTooShort"));
-                        return;
-                      }
-                      if (e2ePassword !== e2ePasswordConfirm) {
-                        setE2eError(t("settings.encryption.passwordMismatch"));
-                        return;
-                      }
-                      setIsSavingE2e(true);
-                      try {
-                        await invoke("set_e2e_password", {
-                          password: e2ePassword,
-                        });
-                        setHasE2ePassword(true);
-                        setE2ePassword("");
-                        setE2ePasswordConfirm("");
-                        try {
-                          // Await rollover so any failure surfaces to the
-                          // user instead of being lost via fire-and-forget.
-                          // Without this, "change password" leaves entities
-                          // half-re-encrypted with no visible error.
-                          await invoke("rollover_encryption_for_all_entities");
-                        } catch (rolloverErr) {
-                          console.error(
-                            "Rollover after password set failed:",
-                            rolloverErr,
-                          );
-                          showErrorToast(String(rolloverErr));
-                        }
-                        showSuccessToast(
-                          t("settings.encryption.passwordSaved"),
-                        );
-                      } catch (error) {
-                        showErrorToast(String(error));
-                      } finally {
-                        setIsSavingE2e(false);
-                      }
-                    }}
-                  >
-                    {t("settings.encryption.setPassword")}
-                  </LoadingButton>
+                  <div className="flex items-center gap-2">
+                    <LuSettings className="size-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">
+                      {t("settings.integrations.title")}
+                    </Label>
+                  </div>
+
+                  <div className="pl-6">
+                    <RippleButton
+                      variant="outline"
+                      size="sm"
+                      className="text-xs"
+                      onClick={onIntegrationsOpen}
+                    >
+                      {t("integrations.openSettings")}
+                    </RippleButton>
+                  </div>
                 </div>
-              )}
-            </div>
 
-            {/* Commercial License Section */}
-            <div className="space-y-4">
-              <Label className="text-base font-medium">
-                {t("settings.commercial.title")}
-              </Label>
+                {/* DNS Blocklist Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <LuSettings className="size-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">
+                      {t("dnsBlocklist.title")}
+                    </Label>
+                  </div>
 
-              <div className="flex items-center justify-between p-3 rounded-md border bg-muted/40">
-                {cloudUser != null && cloudUser.plan !== "free" ? (
-                  // Paid Donut plan supersedes the local commercial trial —
-                  // the trial only exists to gate commercial use until the
-                  // user subscribes. Showing "Trial expired" to a paying
-                  // customer reads like a billing error, so swap in a
-                  // subscription-active badge instead.
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium text-success">
-                      {t("settings.commercial.subscriptionActive", {
-                        plan: cloudUser.plan,
-                      })}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t("settings.commercial.subscriptionActiveDescription")}
-                    </p>
+                  <div className="pl-6">
+                    <RippleButton
+                      variant="outline"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => setDnsBlocklistDialogOpen(true)}
+                    >
+                      {t("dnsBlocklist.manageLists")}
+                    </RippleButton>
                   </div>
-                ) : trialStatus?.type === "Active" ? (
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium">
-                      {t("settings.commercial.trialActive", {
-                        days: trialStatus.days_remaining,
-                        hours: trialStatus.hours_remaining,
-                      })}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t("settings.commercial.trialActiveDescription")}
-                    </p>
+                </div>
+
+                {/* Encryption Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <LuSettings className="size-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">
+                      {t("settings.encryption.title")}
+                    </Label>
                   </div>
-                ) : (
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium text-warning">
-                      {t("settings.commercial.trialExpired")}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t("settings.commercial.trialExpiredDescription")}
+
+                  <div className="pl-6 space-y-3">
+                    {hasE2ePassword ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant="default"
+                            className="text-success-foreground bg-success"
+                          >
+                            {t("settings.encryption.passwordSet")}
+                          </Badge>
+                        </div>
+                        <div className="flex gap-2 flex-wrap">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isRemovingE2e}
+                            onClick={() => {
+                              setVerifyE2ePassword("");
+                              setIsVerifyE2eOpen(true);
+                            }}
+                            className="h-7 text-xs"
+                          >
+                            {t("settings.encryption.validatePassword")}
+                          </Button>
+                          <LoadingButton
+                            variant="destructive"
+                            size="sm"
+                            isLoading={isRemovingE2e}
+                            onClick={async () => {
+                              setIsRemovingE2e(true);
+                              try {
+                                await invoke("delete_e2e_password");
+                                setHasE2ePassword(false);
+                                try {
+                                  await invoke(
+                                    "rollover_encryption_for_all_entities",
+                                  );
+                                } catch (rolloverErr) {
+                                  console.error(
+                                    "Rollover after password removal failed:",
+                                    rolloverErr,
+                                  );
+                                  showErrorToast(String(rolloverErr));
+                                }
+                                showSuccessToast(
+                                  t("settings.encryption.removed"),
+                                );
+                              } catch (error) {
+                                showErrorToast(String(error));
+                              } finally {
+                                setIsRemovingE2e(false);
+                              }
+                            }}
+                            className="h-7 text-xs"
+                          >
+                            {t("settings.encryption.removePassword")}
+                          </LoadingButton>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <Input
+                          type="password"
+                          placeholder={t(
+                            "settings.encryption.passwordPlaceholder",
+                          )}
+                          value={e2ePassword}
+                          onChange={(e) => {
+                            setE2ePassword(e.target.value);
+                            setE2eError("");
+                          }}
+                          className="h-8 text-xs"
+                        />
+                        <Input
+                          type="password"
+                          placeholder={t(
+                            "settings.encryption.confirmPlaceholder",
+                          )}
+                          value={e2ePasswordConfirm}
+                          onChange={(e) => {
+                            setE2ePasswordConfirm(e.target.value);
+                            setE2eError("");
+                          }}
+                          className="h-8 text-xs"
+                        />
+                        {e2eError && (
+                          <p className="text-xs text-destructive">{e2eError}</p>
+                        )}
+                        <LoadingButton
+                          variant="default"
+                          size="sm"
+                          isLoading={isSavingE2e}
+                          onClick={async () => {
+                            if (e2ePassword.length < 8) {
+                              setE2eError(
+                                t("settings.encryption.passwordTooShort"),
+                              );
+                              return;
+                            }
+                            if (e2ePassword !== e2ePasswordConfirm) {
+                              setE2eError(
+                                t("settings.encryption.passwordMismatch"),
+                              );
+                              return;
+                            }
+                            setIsSavingE2e(true);
+                            try {
+                              await invoke("set_e2e_password", {
+                                password: e2ePassword,
+                              });
+                              setHasE2ePassword(true);
+                              setE2ePassword("");
+                              setE2ePasswordConfirm("");
+                              try {
+                                await invoke(
+                                  "rollover_encryption_for_all_entities",
+                                );
+                              } catch (rolloverErr) {
+                                console.error(
+                                  "Rollover after password set failed:",
+                                  rolloverErr,
+                                );
+                                showErrorToast(String(rolloverErr));
+                              }
+                              showSuccessToast(
+                                t("settings.encryption.passwordSaved"),
+                              );
+                            } catch (error) {
+                              showErrorToast(String(error));
+                            } finally {
+                              setIsSavingE2e(false);
+                            }
+                          }}
+                          className="h-8 text-xs"
+                        >
+                          {t("settings.encryption.setPassword")}
+                        </LoadingButton>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Advanced Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <LuSettings className="size-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">
+                      {t("settings.advanced.title")}
+                    </Label>
+                  </div>
+
+                  <div className="pl-6 space-y-2">
+                    {!isLinux && (
+                      <div className="flex items-center gap-x-3 p-2 rounded-md border">
+                        <Checkbox
+                          id="disable-auto-updates"
+                          checked={settings.disable_auto_updates ?? false}
+                          onCheckedChange={(checked) => {
+                            updateSetting(
+                              "disable_auto_updates",
+                              checked as boolean,
+                            );
+                          }}
+                        />
+                        <div className="space-y-0.5">
+                          <Label
+                            htmlFor="disable-auto-updates"
+                            className="text-xs font-medium"
+                          >
+                            {t("settings.disableAutoUpdates")}
+                          </Label>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-x-3 p-2 rounded-md border">
+                      <Checkbox
+                        id="keep-decrypted-profiles-in-ram"
+                        checked={
+                          settings.keep_decrypted_profiles_in_ram ?? false
+                        }
+                        onCheckedChange={(checked) => {
+                          updateSetting(
+                            "keep_decrypted_profiles_in_ram",
+                            checked as boolean,
+                          );
+                        }}
+                      />
+                      <div className="space-y-0.5">
+                        <Label
+                          htmlFor="keep-decrypted-profiles-in-ram"
+                          className="text-xs font-medium"
+                        >
+                          {t("settings.keepDecryptedProfilesInRam")}
+                        </Label>
+                      </div>
+                    </div>
+
+                    <LoadingButton
+                      isLoading={isClearingCache}
+                      onClick={() => {
+                        void handleClearCache();
+                      }}
+                      variant="outline"
+                      size="sm"
+                      className="text-xs"
+                    >
+                      {t("settings.advanced.clearCache")}
+                    </LoadingButton>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <RippleButton
+                        variant="outline"
+                        size="sm"
+                        className="text-xs"
+                        onClick={async () => {
+                          try {
+                            const content =
+                              await invoke<string>("read_log_files");
+                            await writeClipboardText(content);
+                            showSuccessToast(
+                              t("settings.advanced.copyLogsSuccess"),
+                            );
+                          } catch (err) {
+                            showErrorToast(String(err));
+                          }
+                        }}
+                      >
+                        {t("settings.advanced.copyLogs")}
+                      </RippleButton>
+                      <RippleButton
+                        variant="outline"
+                        size="sm"
+                        className="text-xs"
+                        onClick={async () => {
+                          try {
+                            await invoke("open_log_directory");
+                          } catch (err) {
+                            showErrorToast(String(err));
+                          }
+                        }}
+                      >
+                        {t("settings.advanced.openLogDir")}
+                      </RippleButton>
+                    </div>
+                  </div>
+                </div>
+
+                {/* System Info */}
+                {systemInfo && (
+                  <div className="pt-2 border-t">
+                    <p className="text-xs text-muted-foreground font-mono whitespace-pre-line select-all">
+                      {`Dudu Browser ${systemInfo.app_version}\n${systemInfo.os} ${systemInfo.arch}${systemInfo.portable ? " (portable)" : ""}`}
                     </p>
                   </div>
                 )}
               </div>
-            </div>
+            </AnimatedTabsContent>
 
-            {/* Advanced Section */}
-            <div className="space-y-4">
-              <Label className="text-base font-medium">
-                {t("settings.advanced.title")}
-              </Label>
-
-              {!isLinux && (
-                <div className="flex items-start gap-x-3 p-3 rounded-lg border">
-                  <Checkbox
-                    id="disable-auto-updates"
-                    checked={settings.disable_auto_updates ?? false}
-                    onCheckedChange={(checked) => {
-                      updateSetting("disable_auto_updates", checked as boolean);
-                    }}
-                  />
-                  <div className="space-y-1">
-                    <Label
-                      htmlFor="disable-auto-updates"
-                      className="text-sm font-medium"
-                    >
-                      {t("settings.disableAutoUpdates")}
+            <AnimatedTabsContent value="defaults" className="mt-4">
+              <div className="flex flex-col gap-6 overflow-y-auto flex-1 min-h-0">
+                {/* Search Engine Section */}
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium">
+                    {t("settings.defaults.searchEngine")}
+                  </Label>
+                  <div className="space-y-2">
+                    <Label htmlFor="search-engine-select" className="text-xs">
+                      {t("settings.defaults.searchEngineLabel")}
                     </Label>
+                    <Select
+                      value={settings.search_engine ?? "google"}
+                      onValueChange={(value) => {
+                        updateSetting("search_engine", value);
+                      }}
+                    >
+                      <SelectTrigger
+                        id="search-engine-select"
+                        className="h-8 text-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="google">Google</SelectItem>
+                        <SelectItem value="bing">Bing</SelectItem>
+                        <SelectItem value="duckduckgo">DuckDuckGo</SelectItem>
+                        <SelectItem value="yahoo">Yahoo</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <p className="text-xs text-muted-foreground">
-                      {t("settings.disableAutoUpdatesDescription")}
+                      {t("settings.defaults.searchEngineDescription")}
                     </p>
                   </div>
                 </div>
-              )}
+              </div>
+            </AnimatedTabsContent>
 
-              <div className="flex items-start gap-x-3 p-3 rounded-lg border">
-                <Checkbox
-                  id="keep-decrypted-profiles-in-ram"
-                  checked={settings.keep_decrypted_profiles_in_ram ?? false}
-                  onCheckedChange={(checked) => {
-                    updateSetting(
-                      "keep_decrypted_profiles_in_ram",
-                      checked as boolean,
-                    );
-                  }}
-                />
-                <div className="space-y-1">
-                  <Label
-                    htmlFor="keep-decrypted-profiles-in-ram"
-                    className="text-sm font-medium"
-                  >
-                    {t("settings.keepDecryptedProfilesInRam")}
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    {t("settings.keepDecryptedProfilesInRamDescription")}
-                  </p>
+            <AnimatedTabsContent value="sync" className="mt-4">
+              <div className="flex flex-col gap-6 overflow-y-auto flex-1 min-h-0">
+                {/* Cloud Sync Status */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <LuCloud className="size-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">
+                      {t("settings.sync.cloudSync")}
+                    </Label>
+                  </div>
+
+                  <div className="pl-6 space-y-3">
+                    {isLoggedIn && user ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant="default"
+                            className="text-success-foreground bg-success"
+                          >
+                            {t("sync.status.connected")}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {user.email}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {t("settings.sync.cloudConnectedDescription", {
+                            plan: user.plan,
+                          })}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-xs text-muted-foreground">
+                          {t("settings.sync.cloudNotConnected")}
+                        </p>
+                        <Button
+                          size="sm"
+                          onClick={onSyncOpen}
+                          className="h-8 text-xs gap-1.5"
+                        >
+                          <LuCloud className="size-3" />
+                          {t("settings.sync.setupCloudSync")}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Self-Hosted Sync Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <LuCloud className="size-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">
+                      {t("settings.sync.selfHosted")}
+                    </Label>
+                  </div>
+
+                  <div className="pl-6 space-y-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="sync-server-url" className="text-xs">
+                        {t("sync.serverUrl")}
+                      </Label>
+                      <Input
+                        id="sync-server-url"
+                        type="url"
+                        placeholder={t("sync.serverUrlPlaceholder")}
+                        value={syncServerUrl}
+                        onChange={(e) => {
+                          setSyncServerUrl(e.target.value);
+                          setConnectionStatus("unknown");
+                        }}
+                        className="h-8 text-xs"
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="sync-token" className="text-xs">
+                        {t("sync.token")}
+                      </Label>
+                      <Input
+                        id="sync-token"
+                        type="password"
+                        placeholder={t("sync.tokenPlaceholder")}
+                        value={syncToken}
+                        onChange={(e) => {
+                          setSyncToken(e.target.value);
+                          setConnectionStatus("unknown");
+                        }}
+                        className="h-8 text-xs"
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="text-muted-foreground">
+                        {t("account.selfHosted.connectionStatus")}
+                      </span>
+                      {connectionStatus === "connected" && (
+                        <Badge
+                          variant="default"
+                          className="text-success-foreground bg-success"
+                        >
+                          {t("sync.status.connected")}
+                        </Badge>
+                      )}
+                      {connectionStatus === "error" && (
+                        <Badge variant="destructive">
+                          {t("sync.status.error")}
+                        </Badge>
+                      )}
+                      {connectionStatus === "testing" && (
+                        <Badge variant="secondary">
+                          {t("sync.status.syncing")}
+                        </Badge>
+                      )}
+                      {connectionStatus === "unknown" && (
+                        <Badge variant="secondary">
+                          {t("account.selfHosted.statusUnknown")}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="flex gap-2">
+                      <LoadingButton
+                        size="sm"
+                        variant="outline"
+                        isLoading={isTestingConnection}
+                        disabled={!syncServerUrl || isSavingSync}
+                        onClick={() => void handleTestSyncConnection()}
+                        className="h-8 text-xs"
+                      >
+                        {t("account.selfHosted.testConnection")}
+                      </LoadingButton>
+                      <LoadingButton
+                        size="sm"
+                        isLoading={isSavingSync}
+                        disabled={
+                          !syncServerUrl || !syncToken || isTestingConnection
+                        }
+                        onClick={() => void handleSaveSyncSettings()}
+                        className="h-8 text-xs"
+                      >
+                        {t("common.buttons.save")}
+                      </LoadingButton>
+                    </div>
+                  </div>
                 </div>
               </div>
+            </AnimatedTabsContent>
 
-              <LoadingButton
-                isLoading={isClearingCache}
-                onClick={() => {
-                  handleClearCache().catch((err: unknown) => {
-                    console.error(err);
-                  });
-                }}
-                variant="outline"
-                className="w-full"
-              >
-                {t("settings.advanced.clearCache")}
-              </LoadingButton>
+            <AnimatedTabsContent value="account" className="mt-4">
+              <div className="flex flex-col gap-6 overflow-y-auto flex-1 min-h-0">
+                {/* Subscription Info */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <LuUser className="size-4 text-muted-foreground" />
+                    <Label className="text-sm font-medium">
+                      {t("settings.account.subscription")}
+                    </Label>
+                  </div>
 
-              <p className="text-xs text-muted-foreground">
-                {t("settings.advanced.clearCacheDescription")}
-              </p>
+                  <div className="pl-6">
+                    {isLoggedIn && user ? (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="rounded-md bg-muted/40 border border-border px-3 py-2">
+                            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                              {t("account.fields.plan")}
+                            </p>
+                            <p className="mt-0.5 font-medium uppercase">
+                              {user.plan}
+                            </p>
+                          </div>
+                          <div className="rounded-md bg-muted/40 border border-border px-3 py-2">
+                            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                              {t("account.fields.status")}
+                            </p>
+                            <p className="mt-0.5">
+                              {user.subscriptionStatus ?? "—"}
+                            </p>
+                          </div>
+                          {user.teamRole && (
+                            <div className="rounded-md bg-muted/40 border border-border px-3 py-2">
+                              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                                {t("account.fields.teamRole")}
+                              </p>
+                              <p className="mt-0.5">{user.teamRole}</p>
+                            </div>
+                          )}
+                          {user.planPeriod && (
+                            <div className="rounded-md bg-muted/40 border border-border px-3 py-2">
+                              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                                {t("account.fields.period")}
+                              </p>
+                              <p className="mt-0.5">{user.planPeriod}</p>
+                            </div>
+                          )}
+                        </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                <RippleButton
-                  variant="outline"
-                  className="text-xs"
-                  onClick={async () => {
-                    try {
-                      const content = await invoke<string>("read_log_files");
-                      await writeClipboardText(content);
-                      showSuccessToast(t("settings.advanced.copyLogsSuccess"));
-                    } catch (err) {
-                      showErrorToast(String(err));
-                    }
-                  }}
-                >
-                  {t("settings.advanced.copyLogs")}
-                </RippleButton>
-                <RippleButton
-                  variant="outline"
-                  className="text-xs"
-                  onClick={async () => {
-                    try {
-                      await invoke("open_log_directory");
-                    } catch (err) {
-                      showErrorToast(String(err));
-                    }
-                  }}
-                >
-                  {t("settings.advanced.openLogDir")}
-                </RippleButton>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={onSyncOpen}
+                          className="h-8 text-xs gap-1.5"
+                        >
+                          <LuExternalLink className="size-3" />
+                          {t("settings.account.manageSubscription")}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-xs text-muted-foreground">
+                          {t("account.signedOutDescription")}
+                        </p>
+                        <Button
+                          size="sm"
+                          onClick={onSyncOpen}
+                          className="h-8 text-xs gap-1.5"
+                        >
+                          <LuCloud className="size-3" />
+                          {t("account.signIn")}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.advanced.copyLogsDescription")}
-              </p>
-            </div>
-
-            {/* System Info */}
-            {systemInfo && (
-              <div className="pt-2 border-t">
-                <p className="text-xs text-muted-foreground font-mono whitespace-pre-line select-all">
-                  {`Donut Browser ${systemInfo.app_version}\n${systemInfo.os} ${systemInfo.arch}${systemInfo.portable ? " (portable)" : ""}`}
-                </p>
-              </div>
-            )}
-          </div>
+            </AnimatedTabsContent>
+          </AnimatedTabs>
 
           {subPage ? (
             <div className="shrink-0 flex items-center justify-end gap-2 pt-2 border-t border-border">
@@ -1299,9 +1609,7 @@ export function SettingsDialog({
                 size="sm"
                 isLoading={isSaving}
                 onClick={() => {
-                  handleSave().catch((err: unknown) => {
-                    console.error(err);
-                  });
+                  void handleSave();
                 }}
                 disabled={isLoading || !hasChanges}
               >
@@ -1316,9 +1624,7 @@ export function SettingsDialog({
               <LoadingButton
                 isLoading={isSaving}
                 onClick={() => {
-                  handleSave().catch((err: unknown) => {
-                    console.error(err);
-                  });
+                  void handleSave();
                 }}
                 disabled={isLoading || !hasChanges}
               >

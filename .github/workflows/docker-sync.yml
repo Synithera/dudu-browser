@@ -1,10 +1,10 @@
-name: Build and Push donut-sync Docker Image
+name: Build and Push dudu-sync Docker Image
 
 on:
   push:
     branches: [main]
     paths:
-      - "donut-sync/**"
+      - "dudu-sync/**"
   workflow_call:
     inputs:
       tag:
@@ -23,7 +23,7 @@ permissions:
 
 env:
   REGISTRY: docker.io
-  IMAGE_NAME: donutbrowser/donut-sync
+  IMAGE_NAME: dudubrowser/dudu-sync
 
 jobs:
   build-and-push:
@@ -65,7 +65,7 @@ jobs:
         uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f #v7.1.0
         with:
           context: .
-          file: ./donut-sync/Dockerfile
+          file: ./dudu-sync/Dockerfile
           push: true
           tags: ${{ steps.tags.outputs.tags }}
           cache-from: type=gha

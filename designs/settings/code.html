@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* Custom Switch Styling */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #e2e2e2;
+            transition: .4s;
+            border-radius: 24px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: #005ea1;
+        }
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary-fixed-dim": "#a0caff",
+                        "surface-container": "#eeeeee",
+                        "surface": "#f9f9f9",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed-dim": "#c8c6c6",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed-variant": "#00497e",
+                        "on-tertiary-fixed": "#1b1c1c",
+                        "surface-container-lowest": "#ffffff",
+                        "inverse-surface": "#2f3131",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#474747",
+                        "on-primary-fixed": "#001c37",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f3f3f3",
+                        "tertiary-container": "#757474",
+                        "surface-tint": "#0061a5",
+                        "on-secondary-fixed": "#291800",
+                        "outline": "#717782",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "background": "#f9f9f9",
+                        "tertiary": "#5c5c5c",
+                        "primary-container": "#2b78bf",
+                        "secondary-container": "#feae2c",
+                        "surface-bright": "#f9f9f9",
+                        "primary": "#005ea1",
+                        "surface-container-high": "#e8e8e8",
+                        "primary-fixed": "#d2e4ff",
+                        "secondary-fixed-dim": "#ffb955",
+                        "on-surface-variant": "#414751",
+                        "secondary": "#835500",
+                        "inverse-primary": "#a0caff",
+                        "surface-dim": "#dadada",
+                        "surface-variant": "#e2e2e2",
+                        "on-primary-container": "#fdfcff",
+                        "inverse-on-surface": "#f0f1f1",
+                        "on-background": "#1a1c1c",
+                        "outline-variant": "#c1c7d2",
+                        "on-surface": "#1a1c1c",
+                        "on-tertiary-container": "#fffcfb",
+                        "on-secondary-container": "#6b4500",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e2e2e2",
+                        "error-container": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed": "#e4e2e1"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding-desktop": "2.5rem",
+                        "container-padding-mobile": "1.25rem",
+                        "gutter": "1.5rem",
+                        "unit": "8px",
+                        "stack-md": "1rem",
+                        "stack-lg": "2rem",
+                        "stack-sm": "0.5rem"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}]
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-background text-on-surface">
+<div class="flex h-screen overflow-hidden">
+<!-- SideNavBar (Execution from JSON) -->
+<aside class="docked h-screen w-64 left-0 top-0 bg-surface-container-low dark:bg-surface-container-lowest flex flex-col h-full py-8 px-4 flex-shrink-0 z-50">
+<div class="mb-10 px-2">
+<h1 class="font-headline-md text-headline-md font-bold text-primary dark:text-primary-fixed-dim tracking-tight">Dudu Browser</h1>
+<p class="font-label-md text-label-md text-on-surface-variant">Anti-detect</p>
+</div>
+<nav class="flex-1 space-y-2">
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-variant/50 transition-colors font-label-md text-label-md group active:scale-[0.98] transition-transform duration-200" href="#">
+<span class="material-symbols-outlined">browser_updated</span>
+<span>Profiles</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-variant/50 transition-colors font-label-md text-label-md group active:scale-[0.98] transition-transform duration-200" href="#">
+<span class="material-symbols-outlined">language</span>
+<span>Proxies</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary dark:text-primary-fixed-dim font-bold border-r-4 border-primary dark:border-primary-fixed-dim bg-surface-container-high transition-colors font-label-md text-label-md group active:scale-[0.98] transition-transform duration-200" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Settings</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-variant/50 transition-colors font-label-md text-label-md group active:scale-[0.98] transition-transform duration-200" href="#">
+<span class="material-symbols-outlined">more_horiz</span>
+<span>Advanced</span>
+</a>
+</nav>
+<div class="mt-auto px-2">
+<button class="w-full py-3 bg-secondary-container text-on-secondary-container rounded-lg font-label-md text-label-md font-bold hover:opacity-90 transition-opacity">
+                    Create Profile
+                </button>
+<div class="mt-6 flex items-center gap-3 p-2 rounded-lg hover:bg-surface-variant/20 transition-colors cursor-pointer">
+<img alt="User Account" class="w-10 h-10 rounded-full bg-surface-container" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAPeurgeGtxKWJA80RZYou0J8LeIyDwlUngenzpo-SjiEziBZ-nhYnOxGdzHb-sN-PJ2g-Dfr0_Fi42Klic6yGNFkAnzVopUyVTBxl7EUVz4Z1jBWm0tEtLWG8pYr7ZxwA5ppj5kjsMd0ub9lNjOyQto3mYXT8UCK1jY763y7EY4puewo4Snb-QxIAU1vTP8LUgNS7K1Z2pzEUu1nYBMJb6kV66O8CUMdrd0DIMkMtoOOvbrLiBJolIpwT-0CV44LTZmQtONvuv9m8g"/>
+<div class="overflow-hidden">
+<p class="font-label-md text-label-md font-bold truncate">Alex Rivard</p>
+<p class="text-xs text-on-surface-variant truncate">alex@dudu.app</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col overflow-y-auto">
+<!-- TopNavBar (Execution from JSON) -->
+<header class="flex justify-between items-center h-16 w-full px-container-padding-desktop sticky top-0 z-40 bg-surface dark:bg-surface-bright shadow-sm dark:shadow-none">
+<div class="flex items-center gap-4 flex-1">
+<div class="relative w-full max-w-md">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+<input class="w-full bg-surface-container-low border-none rounded-full py-2 pl-10 pr-4 font-label-md text-label-md focus:ring-2 focus:ring-primary/20" placeholder="Search settings..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-4">
+<button class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors">Help</button>
+<button class="bg-primary text-on-primary px-4 py-2 rounded-lg font-label-md text-label-md font-bold hover:opacity-90 active:opacity-80 transition-all">Create Profile</button>
+</div>
+<div class="flex items-center gap-3 border-l pl-6 border-outline-variant">
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-primary transition-colors">notifications</span>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-primary transition-colors">account_circle</span>
+</div>
+</div>
+</header>
+<!-- Settings Canvas -->
+<div class="p-container-padding-desktop max-w-5xl mx-auto w-full space-y-stack-lg">
+<header class="mb-12">
+<h2 class="font-display-lg text-display-lg mb-2">Settings</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant">Manage your browser preferences and account security.</p>
+</header>
+<!-- Section: General -->
+<section class="bg-white rounded-xl border border-outline-variant/30 shadow-sm overflow-hidden transition-all hover:shadow-md">
+<div class="p-8">
+<div class="flex items-center gap-4 mb-8">
+<div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-size: 28px;">display_settings</span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md">General</h3>
+<p class="text-on-surface-variant text-label-md">Personalize your app experience</p>
+</div>
+</div>
+<div class="space-y-6">
+<!-- Language Dropdown -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-lg hover:bg-surface transition-colors">
+<div class="max-w-md">
+<p class="font-label-md text-label-md font-bold">App language</p>
+<p class="text-sm text-on-surface-variant">Choose the language used throughout the Dudu interface.</p>
+</div>
+<select class="bg-white border border-outline-variant rounded-lg px-4 py-2 font-label-md text-label-md min-w-[200px] focus:ring-2 focus:ring-primary/20 outline-none">
+<option>English (United States)</option>
+<option>French (France)</option>
+<option>Spanish (Spain)</option>
+<option>German (Germany)</option>
+</select>
+</div>
+<!-- Dark Mode Toggle -->
+<div class="flex items-center justify-between gap-4 p-4 rounded-lg hover:bg-surface transition-colors">
+<div class="max-w-md">
+<p class="font-label-md text-label-md font-bold">Dark mode</p>
+<p class="text-sm text-on-surface-variant">Reduce eye strain by using a darker color palette at night.</p>
+</div>
+<label class="switch">
+<input id="darkModeToggle" type="checkbox"/>
+<span class="slider"></span>
+</label>
+</div>
+</div>
+</div>
+</section>
+<!-- Section: Defaults -->
+<section class="bg-white rounded-xl border border-outline-variant/30 shadow-sm overflow-hidden transition-all hover:shadow-md">
+<div class="p-8">
+<div class="flex items-center gap-4 mb-8">
+<div class="w-12 h-12 rounded-xl bg-secondary-container/20 flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined" style="font-size: 28px;">travel_explore</span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md">Defaults</h3>
+<p class="text-on-surface-variant text-label-md">Control your searching and browsing basics</p>
+</div>
+</div>
+<div class="p-4 rounded-lg hover:bg-surface transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4">
+<div class="max-w-md">
+<p class="font-label-md text-label-md font-bold">Default browser engine</p>
+<p class="text-sm text-on-surface-variant">Select which search engine is used in the address bar for new profiles.</p>
+</div>
+<select class="bg-white border border-outline-variant rounded-lg px-4 py-2 font-label-md text-label-md min-w-[200px] focus:ring-2 focus:ring-primary/20 outline-none">
+<option>Google</option>
+<option>DuckDuckGo</option>
+<option>Bing</option>
+<option>Ecosia</option>
+</select>
+</div>
+</div>
+</section>
+<!-- Section: Sync -->
+<section class="bg-white rounded-xl border border-outline-variant/30 shadow-sm overflow-hidden transition-all hover:shadow-md">
+<div class="p-8">
+<div class="flex items-center gap-4 mb-8">
+<div class="w-12 h-12 rounded-xl bg-tertiary-fixed/30 flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined" style="font-size: 28px;">cloud_sync</span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md">Sync</h3>
+<p class="text-on-surface-variant text-label-md">Keep your data safe and available everywhere</p>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center bg-surface-container-low p-6 rounded-xl">
+<div class="space-y-4">
+<h4 class="font-headline-md text-label-md font-bold">Access your profiles from any device</h4>
+<p class="text-sm text-on-surface-variant leading-relaxed">By enabling Cloud Sync, your fingerprints, bookmarks, and proxies are securely encrypted and backed up to our servers. Log in on any computer to resume where you left off.</p>
+<button class="bg-primary text-on-primary px-6 py-2.5 rounded-lg font-label-md text-label-md font-bold shadow-sm hover:translate-y-[-1px] transition-all">Set Up Sync</button>
+</div>
+<div class="relative h-48 rounded-lg overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="A clean and artistic 3D render showing multiple digital devices like a laptop and tablet connected by glowing soft light streams against a minimalist white background. The lighting is high-key and atmospheric, symbolizing seamless cloud synchronization and data security in a modern, professional tech environment. The color palette is dominated by soft grays and vibrant primary blue accents." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwdo-c9wAB20kcnTJU7BNIpbKuk7OaXsuUglNAk_KNo1FndFSgJeZBXLUW9MYlrj0XhV0tNzZ-8EFpSdffjqbGlkHC8XNJGX_hIJlvXj7YOoho-Dif5y36GIhpAOnItyi48RfBvBKr-N735-N5EFYgxPWh630ribA_l6DUNSf_g_v9H9lA_Rb_vvRphbB_BmEMlD_4pqZMoaUCA2o9MlrwqHX0cg9Bu8sG5P6szKhY-mIuNiJEKPwdNy3C_vgYgMy_6-PzH4vkXoUT"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section: Account -->
+<section class="bg-white rounded-xl border border-outline-variant/30 shadow-sm overflow-hidden transition-all hover:shadow-md mb-24">
+<div class="p-8">
+<div class="flex items-center gap-4 mb-8">
+<div class="w-12 h-12 rounded-xl bg-error-container/20 flex items-center justify-center text-error">
+<span class="material-symbols-outlined" style="font-size: 28px;">person</span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md">Account</h3>
+<p class="text-on-surface-variant text-label-md">Manage your subscription and security</p>
+</div>
+</div>
+<div class="border border-outline-variant/30 rounded-xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+<div class="flex items-center gap-4">
+<div class="p-3 bg-secondary-container text-on-secondary-container rounded-full">
+<span class="material-symbols-outlined">star</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-label-md font-bold">Pro Plan</span>
+<span class="px-2 py-0.5 bg-primary/10 text-primary text-[10px] font-bold uppercase rounded-full">Active</span>
+</div>
+<p class="text-sm text-on-surface-variant">Your next billing date is Oct 12, 2024 ($29.00/mo)</p>
+</div>
+</div>
+<div class="flex gap-3 w-full md:w-auto">
+<button class="flex-1 md:flex-none border border-outline-variant px-5 py-2 rounded-lg font-label-md text-label-md hover:bg-surface transition-colors">Manage Billing</button>
+<button class="flex-1 md:flex-none text-error font-label-md text-label-md px-5 py-2 hover:bg-error-container/10 rounded-lg transition-colors">Cancel Plan</button>
+</div>
+</div>
+<div class="mt-8 pt-8 border-t border-outline-variant/20 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+<div>
+<p class="font-label-md text-label-md font-bold text-error">Danger Zone</p>
+<p class="text-sm text-on-surface-variant">Permanently delete your account and all associated profile data.</p>
+</div>
+<button class="text-error font-bold text-label-md hover:underline">Delete Account...</button>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+<script>
+        // Simple micro-interaction for the dark mode toggle
+        const toggle = document.getElementById('darkModeToggle');
+        toggle.addEventListener('change', () => {
+            if (toggle.checked) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        });
+
+        // Search bar focus effect
+        const searchInput = document.querySelector('input[type="text"]');
+        searchInput.addEventListener('focus', () => {
+            searchInput.parentElement.classList.add('ring-2', 'ring-primary/20');
+        });
+        searchInput.addEventListener('blur', () => {
+            searchInput.parentElement.classList.remove('ring-2', 'ring-primary/20');
+        });
+    </script>
+</body></html>

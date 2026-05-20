@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .step-transition {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .selection-card:hover {
+            transform: translateY(-2px);
+        }
+        body {
+            background-color: #f9f9f9;
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary-fixed-dim": "#a0caff",
+                        "surface-container": "#eeeeee",
+                        "surface": "#f9f9f9",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed-dim": "#c8c6c6",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed-variant": "#00497e",
+                        "on-tertiary-fixed": "#1b1c1c",
+                        "surface-container-lowest": "#ffffff",
+                        "inverse-surface": "#2f3131",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#474747",
+                        "on-primary-fixed": "#001c37",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f3f3f3",
+                        "tertiary-container": "#757474",
+                        "surface-tint": "#0061a5",
+                        "on-secondary-fixed": "#291800",
+                        "outline": "#717782",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "background": "#f9f9f9",
+                        "tertiary": "#5c5c5c",
+                        "primary-container": "#2b78bf",
+                        "secondary-container": "#feae2c",
+                        "surface-bright": "#f9f9f9",
+                        "primary": "#005ea1",
+                        "surface-container-high": "#e8e8e8",
+                        "primary-fixed": "#d2e4ff",
+                        "secondary-fixed-dim": "#ffb955",
+                        "on-surface-variant": "#414751",
+                        "secondary": "#835500",
+                        "inverse-primary": "#a0caff",
+                        "surface-dim": "#dadada",
+                        "surface-variant": "#e2e2e2",
+                        "on-primary-container": "#fdfcff",
+                        "inverse-on-surface": "#f0f1f1",
+                        "on-background": "#1a1c1c",
+                        "outline-variant": "#c1c7d2",
+                        "on-surface": "#1a1c1c",
+                        "on-tertiary-container": "#fffcfb",
+                        "on-secondary-container": "#6b4500",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e2e2e2",
+                        "error-container": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed": "#e4e2e1"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.8rem",
+                        "xl": "1rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding-desktop": "2.5rem",
+                        "container-padding-mobile": "1.25rem",
+                        "gutter": "1.5rem",
+                        "unit": "8px",
+                        "stack-md": "1rem",
+                        "stack-lg": "2rem",
+                        "stack-sm": "0.5rem"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}]
+                    }
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex flex-col">
+<!-- TopNavBar (Shared Component Shell) -->
+<header class="flex justify-between items-center h-16 w-full px-container-padding-desktop sticky top-0 z-50 bg-surface shadow-sm">
+<div class="flex items-center gap-stack-md">
+<span class="material-symbols-outlined text-primary text-[32px]">shield_person</span>
+<span class="font-headline-md text-headline-md font-bold text-primary">Dudu Browser</span>
+</div>
+<div class="flex items-center gap-stack-md">
+<button class="font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high px-4 py-2 rounded-lg transition-colors">Help</button>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer p-2 hover:bg-surface-container-high rounded-full">notifications</span>
+<div class="w-8 h-8 rounded-full bg-primary-fixed flex items-center justify-center overflow-hidden">
+<img alt="User Profile" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD4_Ua3JKlaBjL3hkPAJ31kZ9KGP0cNOuyuFOTkoMoOZ7CKKx3lFYSZaGXj8EpqOi8FlSrHnA7Qc_wLRwWqcNXMfSNZQoyy9uj7B8d3k55zjU5nUcQ_kkwXiCZETeDgMio8yMKA8GILp1RwbPvFSSv8i6eirgCxrSRqp9zdKr3DNZUAe1JD3S89rL1JGR5JI2MAiN83lXKb8fawn15-PnXZiblYPJr5Gy6mbqIAh_rz2mVkDzR5Y6J2VoCV579RdMezjEJkVEbLB1vP"/>
+</div>
+</div>
+</header>
+<main class="flex-grow flex items-center justify-center p-6">
+<div class="w-full max-w-2xl bg-surface-container-lowest rounded-xl shadow-sm p-8 md:p-12 border border-surface-container">
+<!-- Wizard Header & Progress -->
+<div class="mb-stack-lg">
+<div class="flex justify-between items-end mb-stack-sm">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">New Profile</h1>
+<span class="font-label-md text-label-md text-primary font-bold">Step 1 of 3 (Details)</span>
+</div>
+<!-- Progress Bar -->
+<div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full transition-all duration-700 ease-out" style="width: 33.33%;"></div>
+</div>
+</div>
+<form class="space-y-stack-lg" id="wizard-form">
+<!-- Profile Name Input -->
+<div class="space-y-stack-sm">
+<label class="font-label-md text-label-md text-on-surface-variant" for="profile_name">Profile Name</label>
+<input class="w-full px-4 py-3 rounded-lg border border-outline-variant bg-surface-container-lowest focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all font-body-md text-body-md" id="profile_name" placeholder="e.g. Shopping Account 01" type="text"/>
+</div>
+<!-- Browser Type Selection -->
+<div class="space-y-stack-sm">
+<label class="font-label-md text-label-md text-on-surface-variant">Select Browser Core</label>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-gutter">
+<!-- Option 1: Wayfern -->
+<div class="selection-card group cursor-pointer p-6 rounded-xl border-2 border-surface-container bg-surface hover:border-primary-container transition-all flex flex-col items-center text-center gap-stack-md" id="card-wayfern" onclick="selectBrowser('wayfern')">
+<div class="w-16 h-16 rounded-full bg-primary-fixed flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-4xl" data-weight="fill">browser_updated</span>
+</div>
+<div>
+<h3 class="font-label-md text-label-md font-bold text-on-surface mb-1">Wayfern (Chromium)</h3>
+<p class="text-xs text-on-surface-variant leading-relaxed">High compatibility with extensions and modern web apps. Standard for general browsing.</p>
+</div>
+<div class="mt-auto pt-2">
+<div class="w-5 h-5 rounded-full border-2 border-outline-variant flex items-center justify-center radio-indicator" id="radio-wayfern"></div>
+</div>
+</div>
+<!-- Option 2: Camoufox -->
+<div class="selection-card group cursor-pointer p-6 rounded-xl border-2 border-surface-container bg-surface hover:border-secondary-container transition-all flex flex-col items-center text-center gap-stack-md" id="card-camoufox" onclick="selectBrowser('camoufox')">
+<div class="w-16 h-16 rounded-full bg-secondary-fixed flex items-center justify-center text-secondary group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-4xl" data-weight="fill">box</span>
+</div>
+<div>
+<h3 class="font-label-md text-label-md font-bold text-on-surface mb-1">Camoufox (Firefox)</h3>
+<p class="text-xs text-on-surface-variant leading-relaxed">Enhanced fingerprint protection and hardened privacy features. Best for strict anti-detect needs.</p>
+</div>
+<div class="mt-auto pt-2">
+<div class="w-5 h-5 rounded-full border-2 border-outline-variant flex items-center justify-center radio-indicator" id="radio-camoufox"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Footer -->
+<div class="pt-stack-md flex justify-end items-center gap-stack-md border-t border-surface-container">
+<button class="px-6 py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container transition-colors" type="button">Cancel</button>
+<button class="px-8 py-2.5 rounded-lg font-label-md text-label-md text-white bg-secondary-container hover:shadow-lg hover:opacity-90 active:scale-95 transition-all" onclick="handleNext()" type="button">
+                        Next
+                    </button>
+</div>
+</form>
+</div>
+</main>
+<!-- Side Decoration (Ambient Visual) -->
+<div class="fixed bottom-0 right-0 p-12 -z-10 opacity-20 pointer-events-none hidden lg:block">
+<span class="material-symbols-outlined text-[320px] text-surface-variant">vpn_lock</span>
+</div>
+<script>
+        let selectedBrowser = null;
+
+        function selectBrowser(type) {
+            selectedBrowser = type;
+            
+            // Reset cards
+            document.querySelectorAll('.selection-card').forEach(card => {
+                card.classList.remove('border-primary-container', 'border-secondary-container', 'bg-white', 'shadow-md');
+                card.classList.add('border-surface-container', 'bg-surface');
+            });
+
+            // Reset indicators
+            document.querySelectorAll('.radio-indicator').forEach(ind => {
+                ind.innerHTML = '';
+                ind.classList.remove('bg-primary', 'border-primary', 'bg-secondary', 'border-secondary');
+            });
+
+            // Apply selected state
+            const selectedCard = document.getElementById(`card-${type}`);
+            const selectedIndicator = document.getElementById(`radio-${type}`);
+
+            if (type === 'wayfern') {
+                selectedCard.classList.add('border-primary-container', 'bg-white', 'shadow-md');
+                selectedIndicator.classList.add('bg-primary', 'border-primary');
+                selectedIndicator.innerHTML = '<span class="text-white text-[10px] material-symbols-outlined">check</span>';
+            } else {
+                selectedCard.classList.add('border-secondary-container', 'bg-white', 'shadow-md');
+                selectedIndicator.classList.add('bg-secondary', 'border-secondary');
+                selectedIndicator.innerHTML = '<span class="text-white text-[10px] material-symbols-outlined">check</span>';
+            }
+        }
+
+        function handleNext() {
+            const nameInput = document.getElementById('profile_name');
+            if (!nameInput.value.trim()) {
+                nameInput.classList.add('border-error');
+                nameInput.focus();
+                return;
+            }
+            if (!selectedBrowser) {
+                alert('Please select a browser core.');
+                return;
+            }
+            
+            // Visual feedback for progression
+            const btn = event.currentTarget;
+            btn.innerHTML = '<span class="material-symbols-outlined animate-spin">refresh</span>';
+            setTimeout(() => {
+                alert(`Proceeding to Step 2 with Profile: ${nameInput.value} and Core: ${selectedBrowser}`);
+                btn.innerHTML = 'Next';
+            }, 800);
+        }
+
+        // Initialize with default choice
+        window.onload = () => selectBrowser('wayfern');
+    </script>
+</body></html>

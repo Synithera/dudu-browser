@@ -15,6 +15,12 @@ export type BackendErrorCode =
   | "PROFILE_MISSING_SALT"
   | "PROFILE_LOCKED"
   | "INVALID_PROFILE_ID"
+  | "PROFILE_EXPORT_EMPTY"
+  | "INVALID_EXPORT_DESTINATION"
+  | "PROFILE_EXPORT_FAILED"
+  | "PROFILE_IMPORT_EMPTY"
+  | "INVALID_IMPORT_ARCHIVE"
+  | "PROFILE_IMPORT_FAILED"
   | "PASSWORD_TOO_SHORT"
   | "INVALID_LAUNCH_HOOK_URL"
   | "COOKIE_DB_LOCKED"
@@ -84,6 +90,22 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.profileLocked");
     case "INVALID_PROFILE_ID":
       return t("backendErrors.invalidProfileId");
+    case "PROFILE_EXPORT_EMPTY":
+      return t("backendErrors.profileExportEmpty");
+    case "INVALID_EXPORT_DESTINATION":
+      return t("backendErrors.invalidExportDestination");
+    case "PROFILE_EXPORT_FAILED":
+      return t("backendErrors.profileExportFailed", {
+        detail: parsed.params?.detail ?? "",
+      });
+    case "PROFILE_IMPORT_EMPTY":
+      return t("backendErrors.profileImportEmpty");
+    case "INVALID_IMPORT_ARCHIVE":
+      return t("backendErrors.invalidImportArchive");
+    case "PROFILE_IMPORT_FAILED":
+      return t("backendErrors.profileImportFailed", {
+        detail: parsed.params?.detail ?? "",
+      });
     case "PASSWORD_TOO_SHORT": {
       const min = Number.parseInt(parsed.params?.min ?? "8", 10);
       return t("backendErrors.passwordTooShort", { min });

@@ -33,7 +33,9 @@
       "minimize": "最小化",
       "saving": "正在保存…",
       "saved": "已保存",
-      "copied": "已复制"
+      "copied": "已复制",
+      "next": "Next",
+      "createAndLaunch": "Create & Launch"
     },
     "status": {
       "active": "活跃",
@@ -127,12 +129,12 @@
       "title": "默认浏览器",
       "setAsDefault": "设为默认浏览器",
       "alreadyDefault": "已是默认浏览器",
-      "description": "设为默认后，Donut Browser 将处理网页链接并允许您选择使用哪个配置文件。"
+      "description": "设为默认后，Dudu Browser 将处理网页链接并允许您选择使用哪个配置文件。"
     },
     "permissions": {
       "title": "系统权限",
       "loading": "加载权限中...",
-      "description": "这些权限允许从 Donut Browser 启动的浏览器访问系统资源。每个网站仍会单独请求您的权限。",
+      "description": "这些权限允许从 Dudu Browser 启动的浏览器访问系统资源。每个网站仍会单独请求您的权限。",
       "microphone": "麦克风",
       "microphoneDescription": "浏览器应用程序的麦克风访问权限",
       "camera": "摄像头",
@@ -170,13 +172,7 @@
       }
     },
     "commercial": {
-      "title": "商业许可",
-      "trialActive": "试用期：剩余 {{days}} 天 {{hours}} 小时",
-      "trialActiveDescription": "试用期内商业使用免费。试用期结束后，所有功能继续正常使用 — 个人使用仍然免费，只有商业使用需要许可证。",
-      "trialExpired": "试用期已过期",
-      "trialExpiredDescription": "个人使用仍然免费。商业使用需要许可证。",
-      "subscriptionActive": "已订阅 — {{plan}} 方案",
-      "subscriptionActiveDescription": "您的 Donut Browser 订阅已激活。在订阅有效期内允许商业使用。"
+      "title": "商业许可"
     },
     "advanced": {
       "title": "高级",
@@ -189,9 +185,35 @@
       "copyLogsDescription": "将最近的日志文件（最多 5 MB）合并到剪贴板，便于在反馈问题时分享。"
     },
     "disableAutoUpdates": "禁用应用自动更新",
-    "disableAutoUpdatesDescription": "阻止应用程序自动检查和安装 Donut Browser 更新。浏览器更新不受影响。",
+    "disableAutoUpdatesDescription": "阻止应用程序自动检查和安装 Dudu Browser 更新。浏览器更新不受影响。",
     "keepDecryptedProfilesInRam": "在内存中保留已解密的配置文件",
-    "keepDecryptedProfilesInRamDescription": "在启动之间保留密码保护配置文件的已解密内存副本,以便更快地启动。无论如何磁盘上的副本始终保持加密。"
+    "keepDecryptedProfilesInRamDescription": "在启动之间保留密码保护配置文件的已解密内存副本,以便更快地启动。无论如何磁盘上的副本始终保持加密。",
+    "tabs": {
+      "general": "General",
+      "defaults": "Defaults",
+      "sync": "Sync",
+      "account": "Account"
+    },
+    "defaults": {
+      "title": "Default Settings",
+      "searchEngine": "Default Search Engine",
+      "searchEngineLabel": "Search engine",
+      "searchEngineDescription": "Choose which search engine to use for new profiles."
+    },
+    "sync": {
+      "title": "Cloud Sync",
+      "description": "Sync your profiles across devices",
+      "manageAccount": "Manage Account",
+      "cloudSync": "Cloud Sync",
+      "cloudConnectedDescription": "Syncing to {{plan}} cloud account",
+      "cloudNotConnected": "Sign in to sync profiles, proxies, groups, and extensions across devices.",
+      "setupCloudSync": "Set up cloud sync",
+      "selfHosted": "Self-Hosted Sync"
+    },
+    "account": {
+      "subscription": "Subscription",
+      "manageSubscription": "Manage subscription"
+    }
   },
   "header": {
     "searchPlaceholder": "搜索配置文件...",
@@ -208,9 +230,9 @@
       "extensions": "扩展程序"
     },
     "newProfile": "新建",
-    "donutLogo": "Donut Browser 标识",
     "scrollGroupsLeft": "向左滚动分组",
-    "scrollGroupsRight": "向右滚动分组"
+    "scrollGroupsRight": "向右滚动分组",
+    "duduLogo": "Dudu Browser 标识"
   },
   "profiles": {
     "title": "配置文件",
@@ -295,11 +317,19 @@
       "assignToGroup": "分配到分组",
       "assignProxy": "分配代理",
       "assignExtensionGroup": "分配扩展分组",
-      "copyCookies": "复制 Cookie"
+      "copyCookies": "复制 Cookie",
+      "export": "导出配置文件"
     },
     "passwordProtectedBadge": "密码保护",
     "launchHook": {
       "placeholder": "https://example.com/track-launch"
+    },
+    "export": {
+      "noneSelected": "请选择至少一个要导出的配置文件。",
+      "runningBlocked": "导出前请先停止这些配置文件：{{names}}",
+      "zipFilter": "ZIP 归档",
+      "saveTitle": "导出配置文件",
+      "success": "已导出 {{count}} 个配置文件"
     }
   },
   "createProfile": {
@@ -351,6 +381,36 @@
     "passwordProtect": {
       "label": "为此配置文件设置密码保护",
       "description": "加密磁盘上的配置文件数据。启动时需要密码。"
+    },
+    "wizard": {
+      "step1": {
+        "details": "Details",
+        "detailsDescription": "Enter your profile name and choose a browser core",
+        "profileName": "Profile Name",
+        "profileNamePlaceholder": "e.g. Work Profile",
+        "browser": "Browser Core",
+        "browserDescription": "Choose the browser engine for this profile"
+      },
+      "step2": {
+        "proxy": "Proxy",
+        "proxyDescription": "Configure proxy settings for this profile",
+        "proxyType": "Proxy Type",
+        "noProxy": "No Proxy",
+        "noProxyDescription": "Route traffic directly without a proxy",
+        "manual": "Use Existing Proxy",
+        "manualDescription": "Select from your configured proxies",
+        "addProxy": "Add Proxy",
+        "addProxyDescription": "Create a new proxy configuration"
+      },
+      "step3": {
+        "review": "Review",
+        "reviewDescription": "Review your profile configuration before creating",
+        "summary": "Profile Summary",
+        "profileName": "Profile Name",
+        "browser": "Browser",
+        "proxy": "Proxy",
+        "proxyNone": "None (Direct connection)"
+      }
     }
   },
   "deleteDialog": {
@@ -1134,7 +1194,7 @@
     "launchHook": {
       "title": "启动钩子 URL",
       "label": "启动钩子 URL",
-      "description": "每次启动配置文件时，Donut Browser 都会向此 URL 发送一个 GET 请求。",
+      "description": "每次启动配置文件时，Dudu Browser 都会向此 URL 发送一个 GET 请求。",
       "placeholder": "https://example.com/hooks/profile-launch",
       "invalidUrlHint": "请输入有效的 http:// 或 https:// URL。"
     },
@@ -1189,7 +1249,8 @@
     },
     "fingerprint": {
       "notSupported": "指纹编辑仅适用于 Camoufox 和 Wayfern 配置文件。"
-    }
+    },
+    "quickActions": ""
   },
   "extensions": {
     "title": "扩展程序",
@@ -1380,7 +1441,7 @@
     "profileFolderPath": "配置文件夹路径:",
     "profileFolderPlaceholder": "输入配置文件夹的完整路径",
     "browseFolderTitle": "浏览文件夹",
-    "examplePaths": "示例路径:",
+    "examplePaths": "示例路径:\nmacOS: ~/Library/Application Support/Chromium/Default\nWindows: %LOCALAPPDATA%\\Chromium\\User Data\\Default\nLinux: ~/.config/chromium/Default",
     "selectFolderTitle": "选择浏览器配置文件夹",
     "folderDialogFailed": "打开文件夹对话框失败",
     "detectFailed": "检测现有浏览器配置文件失败",
@@ -1394,7 +1455,21 @@
     "noProxy": "无代理",
     "nextButton": "下一步",
     "importButton": "导入",
-    "importedAs": "此配置文件将作为 {{browser}} 配置文件导入。"
+    "importedAs": "此配置文件将作为 {{browser}} 配置文件导入。",
+    "archiveImport": "Dudu 归档",
+    "archiveTitle": "导入 Dudu 配置文件归档",
+    "archivePath": "归档文件：",
+    "archivePlaceholder": "选择 Dudu 配置文件导出 ZIP",
+    "browseArchiveTitle": "浏览归档",
+    "selectArchiveTitle": "选择 Dudu 配置文件归档",
+    "archiveZipFilter": "ZIP 归档",
+    "archiveDialogFailed": "无法打开归档对话框",
+    "selectArchive": "请先选择一个 Dudu 配置文件归档。",
+    "archiveInspecting": "正在读取归档...",
+    "archivePreviewCount": "{{count}} 个配置文件可导入",
+    "archiveVersion": "由 v{{version}} 导出",
+    "archiveRenamedFrom": "从 {{name}} 重命名",
+    "archiveImportedSuccess": "已导入 {{count}} 个配置文件"
   },
   "syncTooltips": {
     "syncing": "同步中...",
@@ -1537,7 +1612,7 @@
   },
   "wayfernTerms": {
     "title": "Wayfern 条款和条件",
-    "description": "在使用 Donut Browser 之前,你必须阅读并同意 Wayfern 的条款和条件。",
+    "description": "在使用 Dudu Browser 之前,你必须阅读并同意 Wayfern 的条款和条件。",
     "reviewLabel": "请查看以下条款和条件:",
     "agreeNotice": "点击「我接受」即表示你同意受这些条款约束。",
     "acceptButton": "我接受",
@@ -1545,21 +1620,13 @@
     "acceptFailed": "接受条款失败",
     "tryAgain": "请重试"
   },
-  "commercialTrial": {
-    "title": "商业试用期已过期",
-    "description": "你的 2 周商业试用期已结束。",
-    "body": "如果你将 Donut Browser 用于商业目的,需要购买商业许可证才能继续。你仍然可以免费用于个人用途。",
-    "understandButton": "我明白了",
-    "failed": "保存确认失败",
-    "tryAgain": "请重试"
-  },
   "permissionDialog": {
     "titleMicrophone": "需要麦克风访问权限",
     "titleCamera": "需要摄像头访问权限",
-    "descMicrophone": "Donut Browser 需要访问你的麦克风以在浏览器中启用麦克风功能。每个想使用麦克风的网站仍会单独请求你的许可。",
-    "descCamera": "Donut Browser 需要访问你的摄像头以在浏览器中启用摄像头功能。每个想使用摄像头的网站仍会单独请求你的许可。",
-    "grantedMicrophone": "权限已授予!从 Donut Browser 启动的浏览器现在可以访问你的麦克风。",
-    "grantedCamera": "权限已授予!从 Donut Browser 启动的浏览器现在可以访问你的摄像头。",
+    "descMicrophone": "Dudu Browser 需要访问你的麦克风以在浏览器中启用麦克风功能。每个想使用麦克风的网站仍会单独请求你的许可。",
+    "descCamera": "Dudu Browser 需要访问你的摄像头以在浏览器中启用摄像头功能。每个想使用摄像头的网站仍会单独请求你的许可。",
+    "grantedMicrophone": "权限已授予!从 Dudu Browser 启动的浏览器现在可以访问你的麦克风。",
+    "grantedCamera": "权限已授予!从 Dudu Browser 启动的浏览器现在可以访问你的摄像头。",
     "notGrantedMicrophone": "未授予权限。点击下方按钮请求访问你的麦克风。",
     "notGrantedCamera": "未授予权限。点击下方按钮请求访问你的摄像头。",
     "doneButton": "完成",
@@ -1672,7 +1739,7 @@
   },
   "appUpdate": {
     "toast": {
-      "updateFailed": "更新 Donut Browser 失败",
+      "updateFailed": "更新 Dudu Browser 失败",
       "restartFailed": "重启失败",
       "updateReady": "更新就绪，请重启以应用",
       "manualDownloadRequired": "需要手动下载",
@@ -1756,7 +1823,7 @@
     },
     "warnings": {
       "forgetWarningTitle": "重要:此密码无法恢复",
-      "forgetWarningBody": "Donut Browser 无法重置、恢复或绕过此密码。如果忘记,您将永久无法访问此配置文件的数据。"
+      "forgetWarningBody": "Dudu Browser 无法重置、恢复或绕过此密码。如果忘记,您将永久无法访问此配置文件的数据。"
     },
     "modes": {
       "set": "设置",
@@ -1792,7 +1859,13 @@
     "invalidLaunchHookUrl": "启动钩子 URL 无效。请使用完整的 http:// 或 https:// URL。",
     "cookieDbLocked": "无法读取 Cookie — 数据库已锁定。请关闭浏览器后重试。",
     "cookieDbUnavailable": "无法读取 Cookie — Cookie 存储不可用。",
-    "selfHostedRequiresLogout": "在配置自托管服务器之前请先退出 Donut 账户。"
+    "selfHostedRequiresLogout": "在配置自托管服务器之前请先退出 Dudu 账户。",
+    "profileExportEmpty": "请选择至少一个要导出的配置文件。",
+    "invalidExportDestination": "请选择有效的导出位置。",
+    "profileExportFailed": "配置文件导出失败：{{detail}}",
+    "profileImportEmpty": "所选归档不包含任何配置文件。",
+    "invalidImportArchive": "请选择有效的 Dudu 配置文件导出归档。",
+    "profileImportFailed": "配置文件导入失败：{{detail}}"
   },
   "rail": {
     "profiles": "配置文件",
@@ -1866,8 +1939,8 @@
     },
     "selfHosted": {
       "title": "自托管同步服务器",
-      "description": "将 Donut 连接到您自己的 donut-sync 服务器，无需使用托管云即可同步配置文件、代理、组和扩展程序。",
-      "disabledWhileLoggedIn": "登录 Donut 账户时无法使用自托管同步。请先退出登录以使用自定义服务器。",
+      "description": "将 Dudu 连接到您自己的 dudu-sync 服务器，无需使用托管云即可同步配置文件、代理、组和扩展程序。",
+      "disabledWhileLoggedIn": "登录 Dudu 账户时无法使用自托管同步。请先退出登录以使用自定义服务器。",
       "connectionStatus": "连接：",
       "statusUnknown": "未测试",
       "testConnection": "测试连接",
@@ -1904,5 +1977,53 @@
     "goIntegrations": "转到集成",
     "goAccount": "转到账户",
     "goSettings": "转到设置"
+  },
+  "sidebar": {
+    "profileCount": "{{count}} profiles",
+    "createProfile": "Create Profile"
+  },
+  "dashboard": {
+    "empty": {
+      "title": "暂无配置文件",
+      "description": "创建您的第一个隔离浏览器配置文件，开始安全、私密的浏览体验。",
+      "createFirst": "创建第一个配置文件",
+      "tipTotalIsolation": "完全隔离",
+      "tipTotalIsolationDesc": "每个配置文件都有独特的指纹和独立的存储空间。",
+      "tipProxySupport": "代理支持",
+      "tipProxySupportDesc": "将特定代理绑定到配置文件以实现区域访问。",
+      "tipSmartFingerprints": "智能指纹",
+      "tipSmartFingerprintsDesc": "自动生成逼真的浏览器参数。"
+    },
+    "grid": {
+      "title": "浏览器配置文件",
+      "description": "安全管理您的隔离浏览环境。",
+      "empty": "未找到配置文件。",
+      "filter": "筛选"
+    },
+    "viewToggle": {
+      "grid": "网格视图",
+      "list": "列表视图"
+    }
+  },
+  "profileCard": {
+    "run": "运行配置文件",
+    "stop": "停止",
+    "proxyActive": "代理活跃",
+    "proxyError": "代理错误",
+    "noProxy": "无代理",
+    "noTags": "无标签"
+  },
+  "onboarding": {
+    "title": "欢迎使用 Dudu Browser",
+    "subtitle": "创建拥有独特指纹、代理支持和云端同步的隔离浏览环境。",
+    "getStarted": "开始使用",
+    "trust": {
+      "privacy": "您的隐私是我们的首要任务",
+      "encryption": "端到端加密同步",
+      "opensource": "开源且可审计",
+      "privacyDesc": "我们从不跟踪您的浏览活动。",
+      "encryptionDesc": "您的数据在离开设备前已加密。",
+      "opensourceDesc": "我们的代码公开可用，接受审查。"
+    }
   }
 }

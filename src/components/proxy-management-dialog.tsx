@@ -1,48 +1,22 @@
 "use client";
 
-import {
-  type ColumnDef,
-  flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  type RowSelectionState,
-  type SortingState,
-  useReactTable,
-} from "@tanstack/react-table";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GoPlus } from "react-icons/go";
-import {
-  LuChevronDown,
-  LuChevronUp,
-  LuDownload,
-  LuPencil,
-  LuRefreshCw,
-  LuTrash2,
-  LuUpload,
-} from "react-icons/lu";
+import { LuDownload, LuUpload } from "react-icons/lu";
 import { toast } from "sonner";
-import {
-  DataTableActionBar,
-  DataTableActionBarAction,
-  DataTableActionBarSelection,
-} from "@/components/data-table-action-bar";
 import { DeleteConfirmationDialog } from "@/components/delete-confirmation-dialog";
 import { ProxyExportDialog } from "@/components/proxy-export-dialog";
 import { ProxyFormDialog } from "@/components/proxy-form-dialog";
 import { ProxyImportDialog } from "@/components/proxy-import-dialog";
-import { AnimatedSwitch } from "@/components/ui/animated-switch";
 import {
   AnimatedTabs,
   AnimatedTabsContent,
   AnimatedTabsList,
   AnimatedTabsTrigger,
 } from "@/components/ui/animated-tabs";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -52,79 +26,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FadingScrollArea } from "@/components/ui/fading-scroll-area";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { useProxyEvents } from "@/hooks/use-proxy-events";
 import { useVpnEvents } from "@/hooks/use-vpn-events";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
-import { cn } from "@/lib/utils";
 import type { ProxyCheckResult, StoredProxy, VpnConfig } from "@/types";
-import { ProxyCheckButton } from "./proxy-check-button";
+import { EmptyProxies } from "./empty-proxies";
+import { ProxyCard } from "./proxy-card";
 import { RippleButton } from "./ui/ripple";
-import { VpnCheckButton } from "./vpn-check-button";
+import { VpnCard } from "./vpn-card";
 import { VpnFormDialog } from "./vpn-form-dialog";
 import { VpnImportDialog } from "./vpn-import-dialog";
-
-type SyncStatus = "disabled" | "syncing" | "synced" | "error" | "waiting";
-
-function getSyncStatusDot(
-  item: { sync_enabled?: boolean; last_sync?: number },
-  liveStatus: SyncStatus | undefined,
-  t: (key: string, options?: Record<string, unknown>) => string,
-  errorMessage?: string,
-): { color: string; tooltip: string; animate: boolean } {
-  const status = liveStatus ?? (item.sync_enabled ? "synced" : "disabled");
-
-  switch (status) {
-    case "syncing":
-      return {
-        color: "bg-warning",
-        tooltip: t("syncTooltips.syncing"),
-        animate: true,
-      };
-    case "synced":
-      return {
-        color: "bg-success",
-        tooltip: item.last_sync
-          ? t("syncTooltips.syncedAt", {
-              time: new Date(item.last_sync * 1000).toLocaleString(),
-            })
-          : t("syncTooltips.synced"),
-        animate: false,
-      };
-    case "waiting":
-      return {
-        color: "bg-warning",
-        tooltip: t("syncTooltips.waiting"),
-        animate: false,
-      };
-    case "error":
-      return {
-        color: "bg-destructive",
-        tooltip: errorMessage
-          ? t("syncTooltips.errorWith", { error: errorMessage })
-          : t("syncTooltips.error"),
-        animate: false,
-      };
-    default:
-      return {
-        color: "bg-muted-foreground",
-        tooltip: t("syncTooltips.notSynced"),
-        animate: false,
-      };
-  }
-}
 
 interface ProxyManagementDialogProps {
   isOpen: boolean;
@@ -152,16 +63,16 @@ export function ProxyManagementDialog({
   const [proxyCheckResults, setProxyCheckResults] = useState<
     Record<string, ProxyCheckResult>
   >({});
-  const [proxySyncStatus, setProxySyncStatus] = useState<
-    Record<string, SyncStatus>
+  const [_proxySyncStatus, setProxySyncStatus] = useState<
+    Record<string, string>
   >({});
-  const [proxySyncErrors, setProxySyncErrors] = useState<
+  const [_proxySyncErrors, setProxySyncErrors] = useState<
     Record<string, string>
   >({});
   const [proxyInUse, setProxyInUse] = useState<Record<string, boolean>>({});
-  const [isTogglingSync, setIsTogglingSync] = useState<Record<string, boolean>>(
-    {},
-  );
+  const [isTogglingProxySync, setIsTogglingProxySync] = useState<
+    Record<string, boolean>
+  >({});
 
   // VPN state
   const [showVpnForm, setShowVpnForm] = useState(false);
@@ -170,10 +81,10 @@ export function ProxyManagementDialog({
   const [vpnToDelete, setVpnToDelete] = useState<VpnConfig | null>(null);
   const [isDeletingVpn, setIsDeletingVpn] = useState(false);
   const [checkingVpnId, setCheckingVpnId] = useState<string | null>(null);
-  const [vpnSyncStatus, setVpnSyncStatus] = useState<
-    Record<string, SyncStatus>
-  >({});
-  const [vpnSyncErrors, setVpnSyncErrors] = useState<Record<string, string>>(
+  const [_vpnSyncStatus, setVpnSyncStatus] = useState<Record<string, string>>(
+    {},
+  );
+  const [_vpnSyncErrors, setVpnSyncErrors] = useState<Record<string, string>>(
     {},
   );
   const [vpnInUse, setVpnInUse] = useState<Record<string, boolean>>({});
@@ -181,50 +92,14 @@ export function ProxyManagementDialog({
     Record<string, boolean>
   >({});
 
-  // Table state
-  const [proxiesSorting, setProxiesSorting] = useState<SortingState>([
-    { id: "name", desc: false },
-  ]);
-  const [proxiesRowSelection, setProxiesRowSelection] =
-    useState<RowSelectionState>({});
-  const [vpnsSorting, setVpnsSorting] = useState<SortingState>([
-    { id: "name", desc: false },
-  ]);
-  const [vpnsRowSelection, setVpnsRowSelection] = useState<RowSelectionState>(
-    {},
-  );
-
-  // Track the active tab so we can scope the floating action bar (portaled
-  // to body) to only the currently visible list. Initial value comes from
-  // initialTab; subsequent changes drive the animated tabs via onValueChange.
+  // Track the active tab so we can scope actions to the currently visible list
   const [activeTab, setActiveTab] = useState<"proxies" | "vpns">(initialTab);
-  // Reset selections when the dialog closes so the floating action bar
-  // (portaled to body) doesn't linger on the page across navigations.
-  useEffect(() => {
-    if (!isOpen) {
-      setProxiesRowSelection({});
-      setVpnsRowSelection({});
-    }
-  }, [isOpen]);
-
-  // Bulk delete state
-  const [isBulkDeletingProxies, setIsBulkDeletingProxies] = useState(false);
-  const [showBulkDeleteProxiesDialog, setShowBulkDeleteProxiesDialog] =
-    useState(false);
-  const [isBulkDeletingVpns, setIsBulkDeletingVpns] = useState(false);
-  const [showBulkDeleteVpnsDialog, setShowBulkDeleteVpnsDialog] =
-    useState(false);
 
   const { storedProxies: rawProxies, proxyUsage, isLoading } = useProxyEvents();
   const { vpnConfigs, vpnUsage, isLoading: isLoadingVpns } = useVpnEvents();
 
   // Filter out cloud-managed and cloud-derived proxies (cloud proxies are
-  // deprecated). Memoized — without this the derived array gets a new
-  // reference on every render, which made the [storedProxies] effect below
-  // refire every render → re-set state → re-render, freezing the page once
-  // the dialog mounted. Keeping the reference stable when the input is
-  // unchanged is what every consumer (useReactTable, useEffect, selection
-  // logic) actually wants.
+  // deprecated).
   const storedProxies = useMemo(
     () =>
       rawProxies
@@ -244,10 +119,7 @@ export function ProxyManagementDialog({
         "proxy-sync-status",
         (event) => {
           const { id, status, error } = event.payload;
-          setProxySyncStatus((prev) => ({
-            ...prev,
-            [id]: status as SyncStatus,
-          }));
+          setProxySyncStatus((prev) => ({ ...prev, [id]: status }));
           if (error) {
             setProxySyncErrors((prev) => ({ ...prev, [id]: error }));
           }
@@ -270,10 +142,7 @@ export function ProxyManagementDialog({
         "vpn-sync-status",
         (event) => {
           const { id, status, error } = event.payload;
-          setVpnSyncStatus((prev) => ({
-            ...prev,
-            [id]: status as SyncStatus,
-          }));
+          setVpnSyncStatus((prev) => ({ ...prev, [id]: status }));
           if (error) {
             setVpnSyncErrors((prev) => ({ ...prev, [id]: error }));
           }
@@ -377,9 +246,9 @@ export function ProxyManagementDialog({
     setEditingProxy(null);
   }, []);
 
-  const handleToggleSync = useCallback(
+  const handleToggleProxySync = useCallback(
     async (proxy: StoredProxy) => {
-      setIsTogglingSync((prev) => ({ ...prev, [proxy.id]: true }));
+      setIsTogglingProxySync((prev) => ({ ...prev, [proxy.id]: true }));
       try {
         await invoke("set_proxy_sync_enabled", {
           proxyId: proxy.id,
@@ -399,10 +268,24 @@ export function ProxyManagementDialog({
             : t("proxies.management.updateSyncFailed"),
         );
       } finally {
-        setIsTogglingSync((prev) => ({ ...prev, [proxy.id]: false }));
+        setIsTogglingProxySync((prev) => ({ ...prev, [proxy.id]: false }));
       }
     },
     [t],
+  );
+
+  const handleProxyCheckComplete = useCallback(
+    (proxyId: string, result: ProxyCheckResult) => {
+      setProxyCheckResults((prev) => ({ ...prev, [proxyId]: result }));
+    },
+    [],
+  );
+
+  const handleProxyCheckFailed = useCallback(
+    (proxyId: string, result: ProxyCheckResult) => {
+      setProxyCheckResults((prev) => ({ ...prev, [proxyId]: result }));
+    },
+    [],
   );
 
   // VPN handlers
@@ -468,589 +351,6 @@ export function ProxyManagementDialog({
     },
     [t],
   );
-
-  const proxyColumns = useMemo<ColumnDef<StoredProxy>[]>(
-    () => [
-      {
-        id: "select",
-        size: 36,
-        enableSorting: false,
-        header: ({ table }) => (
-          <Checkbox
-            checked={
-              table.getIsAllRowsSelected()
-                ? true
-                : table.getIsSomeRowsSelected()
-                  ? "indeterminate"
-                  : false
-            }
-            onCheckedChange={(value) => {
-              table.toggleAllRowsSelected(!!value);
-            }}
-            aria-label={t("common.aria.selectAll")}
-          />
-        ),
-        cell: ({ row }) => (
-          <Checkbox
-            checked={row.getIsSelected()}
-            disabled={!row.getCanSelect()}
-            onCheckedChange={(value) => {
-              row.toggleSelected(!!value);
-            }}
-            aria-label={t("common.aria.selectRow")}
-          />
-        ),
-      },
-      {
-        id: "status",
-        enableSorting: false,
-        header: () => null,
-        cell: ({ row }) => {
-          const proxy = row.original;
-          const syncDot = getSyncStatusDot(
-            proxy,
-            proxySyncStatus[proxy.id],
-            t,
-            proxySyncErrors[proxy.id],
-          );
-          return (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div
-                  className={`size-2 rounded-full shrink-0 ${syncDot.color} ${
-                    syncDot.animate ? "animate-pulse" : ""
-                  }`}
-                />
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>{syncDot.tooltip}</p>
-              </TooltipContent>
-            </Tooltip>
-          );
-        },
-      },
-      {
-        accessorKey: "name",
-        enableSorting: true,
-        sortingFn: "alphanumeric",
-        header: ({ column }) => (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              column.toggleSorting(column.getIsSorted() === "asc");
-            }}
-            className="justify-start p-0 h-auto font-semibold text-left cursor-pointer"
-          >
-            {t("common.labels.name")}
-            {column.getIsSorted() === "asc" ? (
-              <LuChevronUp className="ml-2 size-4" />
-            ) : column.getIsSorted() === "desc" ? (
-              <LuChevronDown className="ml-2 size-4" />
-            ) : null}
-          </Button>
-        ),
-        cell: ({ row }) => (
-          <span className="font-medium">{row.original.name}</span>
-        ),
-      },
-      {
-        id: "protocol",
-        enableSorting: false,
-        header: () => t("proxies.management.protocolCol"),
-        cell: ({ row }) => (
-          <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-            {row.original.proxy_settings.proxy_type}
-          </span>
-        ),
-      },
-      {
-        id: "usage",
-        enableSorting: false,
-        header: () => t("proxies.management.usage"),
-        cell: ({ row }) => (
-          <Badge variant="secondary">{proxyUsage[row.original.id] ?? 0}</Badge>
-        ),
-      },
-      {
-        id: "sync",
-        enableSorting: false,
-        header: () => t("proxies.management.syncCol"),
-        cell: ({ row }) => {
-          const proxy = row.original;
-          const locked = proxyInUse[proxy.id];
-          return (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex items-center">
-                  <AnimatedSwitch
-                    checked={proxy.sync_enabled}
-                    onCheckedChange={() => void handleToggleSync(proxy)}
-                    disabled={isTogglingSync[proxy.id] || locked}
-                  />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {locked ? (
-                  <p>{t("syncTooltips.lockedInUse")}</p>
-                ) : (
-                  <p>
-                    {proxy.sync_enabled
-                      ? t("syncTooltips.disable")
-                      : t("syncTooltips.enable")}
-                  </p>
-                )}
-              </TooltipContent>
-            </Tooltip>
-          );
-        },
-      },
-      {
-        id: "actions",
-        enableSorting: false,
-        header: () => t("common.labels.actions"),
-        cell: ({ row }) => {
-          const proxy = row.original;
-          return (
-            <div className="flex gap-1">
-              <ProxyCheckButton
-                proxy={proxy}
-                profileId={proxy.id}
-                checkingProfileId={checkingProxyId}
-                cachedResult={proxyCheckResults[proxy.id]}
-                setCheckingProfileId={setCheckingProxyId}
-                onCheckComplete={(result) => {
-                  setProxyCheckResults((prev) => ({
-                    ...prev,
-                    [proxy.id]: result,
-                  }));
-                }}
-                onCheckFailed={(result) => {
-                  setProxyCheckResults((prev) => ({
-                    ...prev,
-                    [proxy.id]: result,
-                  }));
-                }}
-              />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      handleEditProxy(proxy);
-                    }}
-                  >
-                    <LuPencil className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>{t("proxies.management.editProxy")}</p>
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        handleDeleteProxy(proxy);
-                      }}
-                      disabled={(proxyUsage[proxy.id] ?? 0) > 0}
-                    >
-                      <LuTrash2 className="size-4" />
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {(proxyUsage[proxy.id] ?? 0) > 0 ? (
-                    <p>
-                      {(proxyUsage[proxy.id] ?? 0) === 1
-                        ? t("proxies.management.cannotDelete_one", {
-                            count: proxyUsage[proxy.id],
-                          })
-                        : t("proxies.management.cannotDelete_other", {
-                            count: proxyUsage[proxy.id],
-                          })}
-                    </p>
-                  ) : (
-                    <p>{t("proxies.management.deleteProxy")}</p>
-                  )}
-                </TooltipContent>
-              </Tooltip>
-            </div>
-          );
-        },
-      },
-    ],
-    [
-      t,
-      proxySyncStatus,
-      proxySyncErrors,
-      proxyUsage,
-      isTogglingSync,
-      proxyInUse,
-      checkingProxyId,
-      proxyCheckResults,
-      handleToggleSync,
-      handleEditProxy,
-      handleDeleteProxy,
-    ],
-  );
-
-  const proxiesTable = useReactTable({
-    data: storedProxies,
-    columns: proxyColumns,
-    state: {
-      sorting: proxiesSorting,
-      rowSelection: proxiesRowSelection,
-    },
-    onSortingChange: setProxiesSorting,
-    onRowSelectionChange: setProxiesRowSelection,
-    enableRowSelection: (row) => !proxyInUse[row.original.id],
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getRowId: (row) => row.id,
-  });
-
-  const vpnColumns = useMemo<ColumnDef<VpnConfig>[]>(
-    () => [
-      {
-        id: "select",
-        size: 36,
-        enableSorting: false,
-        header: ({ table }) => (
-          <Checkbox
-            checked={
-              table.getIsAllRowsSelected()
-                ? true
-                : table.getIsSomeRowsSelected()
-                  ? "indeterminate"
-                  : false
-            }
-            onCheckedChange={(value) => {
-              table.toggleAllRowsSelected(!!value);
-            }}
-            aria-label={t("common.aria.selectAll")}
-          />
-        ),
-        cell: ({ row }) => (
-          <Checkbox
-            checked={row.getIsSelected()}
-            disabled={!row.getCanSelect()}
-            onCheckedChange={(value) => {
-              row.toggleSelected(!!value);
-            }}
-            aria-label={t("common.aria.selectRow")}
-          />
-        ),
-      },
-      {
-        accessorKey: "name",
-        enableSorting: true,
-        sortingFn: "alphanumeric",
-        header: ({ column }) => (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              column.toggleSorting(column.getIsSorted() === "asc");
-            }}
-            className="justify-start p-0 h-auto font-semibold text-left cursor-pointer"
-          >
-            {t("common.labels.name")}
-            {column.getIsSorted() === "asc" ? (
-              <LuChevronUp className="ml-2 size-4" />
-            ) : column.getIsSorted() === "desc" ? (
-              <LuChevronDown className="ml-2 size-4" />
-            ) : null}
-          </Button>
-        ),
-        cell: ({ row }) => {
-          const vpn = row.original;
-          const syncDot = getSyncStatusDot(
-            vpn,
-            vpnSyncStatus[vpn.id],
-            t,
-            vpnSyncErrors[vpn.id],
-          );
-          return (
-            <div className="flex items-center gap-2 font-medium">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <div
-                    className={`size-2 rounded-full shrink-0 ${syncDot.color} ${
-                      syncDot.animate ? "animate-pulse" : ""
-                    }`}
-                  />
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>{syncDot.tooltip}</p>
-                </TooltipContent>
-              </Tooltip>
-              {vpn.name}
-            </div>
-          );
-        },
-      },
-      {
-        id: "type",
-        enableSorting: false,
-        header: () => t("common.labels.type"),
-        cell: () => <Badge variant="outline">WG</Badge>,
-      },
-      {
-        id: "usage",
-        enableSorting: false,
-        header: () => t("proxies.management.usage"),
-        cell: ({ row }) => (
-          <Badge variant="secondary">{vpnUsage[row.original.id] ?? 0}</Badge>
-        ),
-      },
-      {
-        id: "sync",
-        enableSorting: false,
-        header: () => t("proxies.management.syncCol"),
-        cell: ({ row }) => {
-          const vpn = row.original;
-          const locked = vpnInUse[vpn.id];
-          return (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex items-center">
-                  <AnimatedSwitch
-                    checked={vpn.sync_enabled}
-                    onCheckedChange={() => void handleToggleVpnSync(vpn)}
-                    disabled={isTogglingVpnSync[vpn.id] || locked}
-                  />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {locked ? (
-                  <p>{t("syncTooltips.lockedInUse")}</p>
-                ) : (
-                  <p>
-                    {vpn.sync_enabled
-                      ? t("syncTooltips.disable")
-                      : t("syncTooltips.enable")}
-                  </p>
-                )}
-              </TooltipContent>
-            </Tooltip>
-          );
-        },
-      },
-      {
-        id: "actions",
-        enableSorting: false,
-        header: () => t("common.labels.actions"),
-        cell: ({ row }) => {
-          const vpn = row.original;
-          return (
-            <div className="flex gap-1">
-              <VpnCheckButton
-                vpnId={vpn.id}
-                vpnName={vpn.name}
-                checkingVpnId={checkingVpnId}
-                setCheckingVpnId={setCheckingVpnId}
-              />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      handleEditVpn(vpn);
-                    }}
-                  >
-                    <LuPencil className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>{t("vpns.management.editVpn")}</p>
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        handleDeleteVpn(vpn);
-                      }}
-                      disabled={(vpnUsage[vpn.id] ?? 0) > 0}
-                    >
-                      <LuTrash2 className="size-4" />
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {(vpnUsage[vpn.id] ?? 0) > 0 ? (
-                    <p>
-                      {(vpnUsage[vpn.id] ?? 0) === 1
-                        ? t("vpns.management.cannotDelete_one", {
-                            count: vpnUsage[vpn.id],
-                          })
-                        : t("vpns.management.cannotDelete_other", {
-                            count: vpnUsage[vpn.id],
-                          })}
-                    </p>
-                  ) : (
-                    <p>{t("vpns.management.deleteVpn")}</p>
-                  )}
-                </TooltipContent>
-              </Tooltip>
-            </div>
-          );
-        },
-      },
-    ],
-    [
-      t,
-      vpnSyncStatus,
-      vpnSyncErrors,
-      vpnUsage,
-      isTogglingVpnSync,
-      vpnInUse,
-      checkingVpnId,
-      handleToggleVpnSync,
-      handleEditVpn,
-      handleDeleteVpn,
-    ],
-  );
-
-  const vpnsTable = useReactTable({
-    data: vpnConfigs,
-    columns: vpnColumns,
-    state: {
-      sorting: vpnsSorting,
-      rowSelection: vpnsRowSelection,
-    },
-    onSortingChange: setVpnsSorting,
-    onRowSelectionChange: setVpnsRowSelection,
-    enableRowSelection: (row) => !vpnInUse[row.original.id],
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getRowId: (row) => row.id,
-  });
-
-  const selectedProxies = proxiesTable
-    .getFilteredSelectedRowModel()
-    .rows.map((row) => row.original);
-  const selectedVpns = vpnsTable
-    .getFilteredSelectedRowModel()
-    .rows.map((row) => row.original);
-
-  const handleBulkDeleteProxies = useCallback(async () => {
-    if (selectedProxies.length === 0) return;
-    setIsBulkDeletingProxies(true);
-    try {
-      const results = await Promise.allSettled(
-        selectedProxies.map((proxy) =>
-          invoke("delete_stored_proxy", { proxyId: proxy.id }),
-        ),
-      );
-      const failed = results.filter((r) => r.status === "rejected").length;
-      const succeeded = results.length - failed;
-      if (succeeded > 0) {
-        toast.success(t("proxies.management.deleteSuccess"));
-      }
-      if (failed > 0) {
-        toast.error(t("proxies.management.deleteFailed"));
-      }
-      await emit("stored-proxies-changed");
-      setProxiesRowSelection({});
-    } finally {
-      setIsBulkDeletingProxies(false);
-      setShowBulkDeleteProxiesDialog(false);
-    }
-  }, [selectedProxies, t]);
-
-  const handleBulkDeleteVpns = useCallback(async () => {
-    if (selectedVpns.length === 0) return;
-    setIsBulkDeletingVpns(true);
-    try {
-      const results = await Promise.allSettled(
-        selectedVpns.map((vpn) =>
-          invoke("delete_vpn_config", { vpnId: vpn.id }),
-        ),
-      );
-      const failed = results.filter((r) => r.status === "rejected").length;
-      const succeeded = results.length - failed;
-      if (succeeded > 0) {
-        toast.success(t("vpns.management.deleteSuccess"));
-      }
-      if (failed > 0) {
-        toast.error(t("vpns.management.deleteFailed"));
-      }
-      await emit("vpn-configs-changed");
-      setVpnsRowSelection({});
-    } finally {
-      setIsBulkDeletingVpns(false);
-      setShowBulkDeleteVpnsDialog(false);
-    }
-  }, [selectedVpns, t]);
-
-  // Bulk-toggle sync: if every selectable row has sync ON, turn them all
-  // OFF; otherwise turn them all ON. Items locked by a synced profile
-  // (proxyInUse / vpnInUse) are skipped silently when the target is OFF.
-  const handleBulkToggleProxiesSync = useCallback(async () => {
-    if (selectedProxies.length === 0) return;
-    const allOn = selectedProxies.every((p) => p.sync_enabled);
-    const targetEnabled = !allOn;
-    const targets = selectedProxies.filter((p) =>
-      targetEnabled ? !p.sync_enabled : p.sync_enabled && !proxyInUse[p.id],
-    );
-    if (targets.length === 0) return;
-    const results = await Promise.allSettled(
-      targets.map((proxy) =>
-        invoke("set_proxy_sync_enabled", {
-          proxyId: proxy.id,
-          enabled: targetEnabled,
-        }),
-      ),
-    );
-    const failed = results.filter((r) => r.status === "rejected").length;
-    if (failed > 0) {
-      showErrorToast(t("proxies.management.updateSyncFailed"));
-    } else {
-      showSuccessToast(
-        targetEnabled
-          ? t("proxies.management.syncEnabled")
-          : t("proxies.management.syncDisabled"),
-      );
-    }
-    await emit("stored-proxies-changed");
-  }, [selectedProxies, proxyInUse, t]);
-
-  const handleBulkToggleVpnsSync = useCallback(async () => {
-    if (selectedVpns.length === 0) return;
-    const allOn = selectedVpns.every((v) => v.sync_enabled);
-    const targetEnabled = !allOn;
-    const targets = selectedVpns.filter((v) =>
-      targetEnabled ? !v.sync_enabled : v.sync_enabled && !vpnInUse[v.id],
-    );
-    if (targets.length === 0) return;
-    const results = await Promise.allSettled(
-      targets.map((vpn) =>
-        invoke("set_vpn_sync_enabled", {
-          vpnId: vpn.id,
-          enabled: targetEnabled,
-        }),
-      ),
-    );
-    const failed = results.filter((r) => r.status === "rejected").length;
-    if (failed > 0) {
-      showErrorToast(t("vpns.management.updateSyncFailed"));
-    } else {
-      showSuccessToast(
-        targetEnabled
-          ? t("proxies.management.syncEnabled")
-          : t("proxies.management.syncDisabled"),
-      );
-    }
-    await emit("vpn-configs-changed");
-  }, [selectedVpns, vpnInUse, t]);
 
   return (
     <>
@@ -1154,13 +454,17 @@ export function ProxyManagementDialog({
             >
               <div className="flex flex-col gap-4 flex-1 min-h-0">
                 {isLoading ? (
-                  <div className="text-sm text-muted-foreground">
+                  <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
                     {t("proxies.management.loading")}
                   </div>
                 ) : storedProxies.length === 0 ? (
-                  <div className="text-sm text-muted-foreground">
-                    {t("proxies.management.noneCreated")}
-                  </div>
+                  <EmptyProxies
+                    type="proxies"
+                    onCreate={handleCreateProxy}
+                    onImport={() => {
+                      setShowImportDialog(true);
+                    }}
+                  />
                 ) : (
                   <FadingScrollArea
                     className="flex-1 min-h-0"
@@ -1170,60 +474,32 @@ export function ProxyManagementDialog({
                       } as React.CSSProperties
                     }
                   >
-                    <Table className="min-w-max">
-                      <TableHeader className="sticky top-0 z-10 bg-background">
-                        {proxiesTable.getHeaderGroups().map((headerGroup) => (
-                          <TableRow key={headerGroup.id}>
-                            {headerGroup.headers.map((header) => (
-                              <TableHead
-                                key={header.id}
-                                style={{
-                                  width: header.column.columnDef.size
-                                    ? `${header.column.getSize()}px`
-                                    : undefined,
-                                }}
-                                className={cn(
-                                  header.column.id !== "name" &&
-                                    header.column.id !== "select" &&
-                                    "whitespace-nowrap w-px",
-                                )}
-                              >
-                                {header.isPlaceholder
-                                  ? null
-                                  : flexRender(
-                                      header.column.columnDef.header,
-                                      header.getContext(),
-                                    )}
-                              </TableHead>
-                            ))}
-                          </TableRow>
-                        ))}
-                      </TableHeader>
-                      <TableBody>
-                        {proxiesTable.getRowModel().rows.map((row) => (
-                          <TableRow
-                            key={row.id}
-                            data-state={row.getIsSelected() && "selected"}
-                          >
-                            {row.getVisibleCells().map((cell) => (
-                              <TableCell
-                                key={cell.id}
-                                style={{
-                                  width: cell.column.columnDef.size
-                                    ? `${cell.column.getSize()}px`
-                                    : undefined,
-                                }}
-                              >
-                                {flexRender(
-                                  cell.column.columnDef.cell,
-                                  cell.getContext(),
-                                )}
-                              </TableCell>
-                            ))}
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {storedProxies.map((proxy) => (
+                        <ProxyCard
+                          key={proxy.id}
+                          proxy={proxy}
+                          usage={proxyUsage[proxy.id] ?? 0}
+                          locked={proxyInUse[proxy.id] ?? false}
+                          isTogglingSync={
+                            isTogglingProxySync[proxy.id] ?? false
+                          }
+                          syncEnabled={proxy.sync_enabled ?? false}
+                          checkingProfileId={checkingProxyId}
+                          setCheckingProfileId={setCheckingProxyId}
+                          cachedResult={proxyCheckResults[proxy.id]}
+                          onEdit={handleEditProxy}
+                          onDelete={handleDeleteProxy}
+                          onToggleSync={handleToggleProxySync}
+                          onCheckComplete={(result) => {
+                            handleProxyCheckComplete(proxy.id, result);
+                          }}
+                          onCheckFailed={(result) => {
+                            handleProxyCheckFailed(proxy.id, result);
+                          }}
+                        />
+                      ))}
+                    </div>
                   </FadingScrollArea>
                 )}
               </div>
@@ -1235,13 +511,17 @@ export function ProxyManagementDialog({
             >
               <div className="flex flex-col gap-4 flex-1 min-h-0">
                 {isLoadingVpns ? (
-                  <div className="text-sm text-muted-foreground">
+                  <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
                     {t("vpns.management.loading")}
                   </div>
                 ) : vpnConfigs.length === 0 ? (
-                  <div className="text-sm text-muted-foreground">
-                    {t("vpns.management.noneCreated")}
-                  </div>
+                  <EmptyProxies
+                    type="vpns"
+                    onCreate={handleCreateVpn}
+                    onImport={() => {
+                      setShowVpnImportDialog(true);
+                    }}
+                  />
                 ) : (
                   <FadingScrollArea
                     className="flex-1 min-h-0"
@@ -1251,60 +531,23 @@ export function ProxyManagementDialog({
                       } as React.CSSProperties
                     }
                   >
-                    <Table className="min-w-max">
-                      <TableHeader className="sticky top-0 z-10 bg-background">
-                        {vpnsTable.getHeaderGroups().map((headerGroup) => (
-                          <TableRow key={headerGroup.id}>
-                            {headerGroup.headers.map((header) => (
-                              <TableHead
-                                key={header.id}
-                                style={{
-                                  width: header.column.columnDef.size
-                                    ? `${header.column.getSize()}px`
-                                    : undefined,
-                                }}
-                                className={cn(
-                                  header.column.id !== "name" &&
-                                    header.column.id !== "select" &&
-                                    "whitespace-nowrap w-px",
-                                )}
-                              >
-                                {header.isPlaceholder
-                                  ? null
-                                  : flexRender(
-                                      header.column.columnDef.header,
-                                      header.getContext(),
-                                    )}
-                              </TableHead>
-                            ))}
-                          </TableRow>
-                        ))}
-                      </TableHeader>
-                      <TableBody>
-                        {vpnsTable.getRowModel().rows.map((row) => (
-                          <TableRow
-                            key={row.id}
-                            data-state={row.getIsSelected() && "selected"}
-                          >
-                            {row.getVisibleCells().map((cell) => (
-                              <TableCell
-                                key={cell.id}
-                                style={{
-                                  width: cell.column.columnDef.size
-                                    ? `${cell.column.getSize()}px`
-                                    : undefined,
-                                }}
-                              >
-                                {flexRender(
-                                  cell.column.columnDef.cell,
-                                  cell.getContext(),
-                                )}
-                              </TableCell>
-                            ))}
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {vpnConfigs.map((vpn) => (
+                        <VpnCard
+                          key={vpn.id}
+                          vpn={vpn}
+                          usage={vpnUsage[vpn.id] ?? 0}
+                          locked={vpnInUse[vpn.id] ?? false}
+                          isTogglingSync={isTogglingVpnSync[vpn.id] ?? false}
+                          syncEnabled={vpn.sync_enabled ?? false}
+                          checkingVpnId={checkingVpnId}
+                          setCheckingVpnId={setCheckingVpnId}
+                          onEdit={handleEditVpn}
+                          onDelete={handleDeleteVpn}
+                          onToggleSync={handleToggleVpnSync}
+                        />
+                      ))}
+                    </div>
                   </FadingScrollArea>
                 )}
               </div>
@@ -1374,84 +617,6 @@ export function ProxyManagementDialog({
         onClose={() => {
           setShowVpnImportDialog(false);
         }}
-      />
-      {isOpen && activeTab === "proxies" && (
-        <DataTableActionBar table={proxiesTable}>
-          <DataTableActionBarSelection table={proxiesTable} />
-          <DataTableActionBarAction
-            tooltip={t("syncTooltips.bulkToggle")}
-            onClick={() => void handleBulkToggleProxiesSync()}
-            size="icon"
-          >
-            <LuRefreshCw />
-          </DataTableActionBarAction>
-          <DataTableActionBarAction
-            tooltip={t("common.buttons.delete")}
-            onClick={() => {
-              setShowBulkDeleteProxiesDialog(true);
-            }}
-            size="icon"
-            variant="destructive"
-            className="border-destructive bg-destructive/50 hover:bg-destructive/70"
-          >
-            <LuTrash2 />
-          </DataTableActionBarAction>
-        </DataTableActionBar>
-      )}
-      {isOpen && activeTab === "vpns" && (
-        <DataTableActionBar table={vpnsTable}>
-          <DataTableActionBarSelection table={vpnsTable} />
-          <DataTableActionBarAction
-            tooltip={t("syncTooltips.bulkToggle")}
-            onClick={() => void handleBulkToggleVpnsSync()}
-            size="icon"
-          >
-            <LuRefreshCw />
-          </DataTableActionBarAction>
-          <DataTableActionBarAction
-            tooltip={t("common.buttons.delete")}
-            onClick={() => {
-              setShowBulkDeleteVpnsDialog(true);
-            }}
-            size="icon"
-            variant="destructive"
-            className="border-destructive bg-destructive/50 hover:bg-destructive/70"
-          >
-            <LuTrash2 />
-          </DataTableActionBarAction>
-        </DataTableActionBar>
-      )}
-      <DeleteConfirmationDialog
-        isOpen={showBulkDeleteProxiesDialog}
-        onClose={() => {
-          setShowBulkDeleteProxiesDialog(false);
-        }}
-        onConfirm={handleBulkDeleteProxies}
-        title={t("proxies.bulkDelete.proxiesTitle")}
-        description={t("proxies.bulkDelete.proxiesDescription", {
-          count: selectedProxies.length,
-          names: selectedProxies.map((p) => p.name).join(", "),
-        })}
-        confirmButtonText={t("proxies.bulkDelete.confirmButton", {
-          count: selectedProxies.length,
-        })}
-        isLoading={isBulkDeletingProxies}
-      />
-      <DeleteConfirmationDialog
-        isOpen={showBulkDeleteVpnsDialog}
-        onClose={() => {
-          setShowBulkDeleteVpnsDialog(false);
-        }}
-        onConfirm={handleBulkDeleteVpns}
-        title={t("proxies.bulkDelete.vpnsTitle")}
-        description={t("proxies.bulkDelete.vpnsDescription", {
-          count: selectedVpns.length,
-          names: selectedVpns.map((v) => v.name).join(", "),
-        })}
-        confirmButtonText={t("proxies.bulkDelete.confirmButton", {
-          count: selectedVpns.length,
-        })}
-        isLoading={isBulkDeletingVpns}
       />
     </>
   );

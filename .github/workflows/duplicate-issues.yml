@@ -13,7 +13,7 @@ env:
 
 jobs:
   check-duplicates:
-    if: github.repository == 'zhom/donutbrowser' && github.event.action == 'opened'
+    if: github.repository == 'zhom/dudubrowser' && github.event.action == 'opened'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -45,8 +45,8 @@ jobs:
           cat > /tmp/system.txt <<'PROMPT'
           You are reviewing a new GitHub issue for two things — template compliance and possible duplicates. Return ONLY a single JSON object, no prose, no markdown fences.
 
-          Project: Donut Browser. There are three valid templates:
-          - Bug Report (Description + Operating System + Donut Browser version + Which browser is affected + Steps to reproduce + Error logs/screenshots fields)
+          Project: Dudu Browser. There are three valid templates:
+          - Bug Report (Description + Operating System + Dudu Browser version + Which browser is affected + Steps to reproduce + Error logs/screenshots fields)
           - Feature Request (description + verification checkbox)
           - Question (free form)
 
@@ -55,7 +55,7 @@ jobs:
           - The issue is an obvious AI-generated wall of text with no real specifics
           - A bug report has no reproduction information or no error description
           - A feature request gives no use case at all
-          - The author left required fields empty (Operating System, Donut Browser version, Which browser is affected, Steps to reproduce on bug reports)
+          - The author left required fields empty (Operating System, Dudu Browser version, Which browser is affected, Steps to reproduce on bug reports)
 
           Do NOT flag for missing optional fields, missing screenshots, short titles, or stylistic issues. Be conservative.
 
@@ -180,7 +180,7 @@ jobs:
     # delete the previous compliance comment, and thank the author. If still
     # non-compliant: leave label and post an updated note.
     if: >
-      github.repository == 'zhom/donutbrowser' &&
+      github.repository == 'zhom/dudubrowser' &&
       github.event.action == 'edited' &&
       contains(github.event.issue.labels.*.name, 'needs:compliance')
     runs-on: ubuntu-latest
@@ -201,8 +201,8 @@ jobs:
           cat > /tmp/system.txt <<'PROMPT'
           You are re-checking a GitHub issue that was previously flagged as not meeting template requirements. Return ONLY a single JSON object, no prose, no markdown fences.
 
-          Project: Donut Browser. There are three valid templates:
-          - Bug Report (Description + Operating System + Donut Browser version + Which browser is affected + Steps to reproduce + Error logs/screenshots fields)
+          Project: Dudu Browser. There are three valid templates:
+          - Bug Report (Description + Operating System + Dudu Browser version + Which browser is affected + Steps to reproduce + Error logs/screenshots fields)
           - Feature Request (description + verification checkbox)
           - Question (free form)
 
@@ -211,7 +211,7 @@ jobs:
           - The issue is an obvious AI-generated wall of text with no real specifics
           - A bug report has no reproduction information or no error description
           - A feature request gives no use case at all
-          - The author left required fields empty (Operating System, Donut Browser version, Which browser is affected, Steps to reproduce on bug reports)
+          - The author left required fields empty (Operating System, Dudu Browser version, Which browser is affected, Steps to reproduce on bug reports)
 
           Do NOT flag for missing optional fields, missing screenshots, short titles, or stylistic issues. Be conservative.
 

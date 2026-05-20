@@ -12,6 +12,7 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
+import { save } from "@tauri-apps/plugin-dialog";
 import type { Dispatch, SetStateAction } from "react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -22,11 +23,14 @@ import {
   LuChevronDown,
   LuChevronUp,
   LuCookie,
+  LuDownload,
   LuInfo,
+  LuList,
   LuLock,
   LuPlay,
   LuPuzzle,
   LuSquare,
+  LuTable,
   LuTrash2,
   LuTriangleAlert,
   LuUsers,
@@ -74,6 +78,7 @@ import { useScrollFade } from "@/hooks/use-scroll-fade";
 import { useTableSorting } from "@/hooks/use-table-sorting";
 import { useTeamLocks } from "@/hooks/use-team-locks";
 import { useVpnEvents } from "@/hooks/use-vpn-events";
+import { translateBackendError } from "@/lib/backend-errors";
 import {
   getBrowserDisplayName,
   getOSDisplayName,
@@ -82,9 +87,11 @@ import {
 } from "@/lib/browser-utils";
 import { formatRelativeTime } from "@/lib/flag-utils";
 import { trimName } from "@/lib/name-utils";
+import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
 import type {
   BrowserProfile,
+  ExportProfilesResult,
   ExtensionGroup,
   LocationItem,
   ProxyCheckResult,
@@ -99,7 +106,9 @@ import {
   DataTableActionBarAction,
   DataTableActionBarSelection,
 } from "./data-table-action-bar";
+import { EmptyState } from "./empty-state";
 import MultipleSelector, { type Option } from "./multiple-selector";
+import { ProfileCard } from "./profile-card";
 import { ProxyCheckButton } from "./proxy-check-button";
 import { TrafficDetailsDialog } from "./traffic-details-dialog";
 import { Input } from "./ui/input";
@@ -1061,6 +1070,17 @@ interface ProfilesDataTableProps {
   onInfoDialogProfileChange?: (profile: BrowserProfile | null) => void;
 }
 
+/**
+ * Dashboard content area: list view and card grid.
+ *
+ * Props are a superset of the old ProfilesDataTable interface.
+ */
+interface DashboardContentProps extends ProfilesDataTableProps {
+  onCreateProfile?: () => void;
+  viewMode?: "grid" | "list";
+  onViewModeChange?: (mode: "grid" | "list") => void;
+}
+
 export function ProfilesDataTable({
   profiles,
   onLaunchProfile,
@@ -1093,7 +1113,10 @@ export function ProfilesDataTable({
   onRemovePassword,
   infoDialogProfile,
   onInfoDialogProfileChange,
-}: ProfilesDataTableProps) {
+  onCreateProfile,
+  viewMode = "list",
+  onViewModeChange,
+}: ProfilesDataTableProps & DashboardContentProps) {
   const { t } = useTranslation();
   const { getTableSorting, updateSorting, isLoaded } = useTableSorting();
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -1192,6 +1215,7 @@ export function ProfilesDataTable({
   const [stoppingProfiles, setStoppingProfiles] = React.useState<Set<string>>(
     new Set(),
   );
+  const [isExportingProfiles, setIsExportingProfiles] = React.useState(false);
 
   const { storedProxies } = useProxyEvents();
   const { vpnConfigs } = useVpnEvents();
@@ -1598,6 +1622,78 @@ export function ProfilesDataTable({
     },
     [browserState.isClient, sorting, updateSorting],
   );
+
+  const handleExportSelectedProfiles = React.useCallback(async () => {
+    if (selectedProfiles.length === 0) {
+      showErrorToast(t("profiles.export.noneSelected"));
+      return;
+    }
+
+    const selectedProfileData = selectedProfiles
+      .map((id) => profiles.find((profile) => profile.id === id))
+      .filter((profile): profile is BrowserProfile => Boolean(profile));
+    const blockedProfiles = selectedProfileData.filter(
+      (profile) =>
+        runningProfiles.has(profile.id) ||
+        launchingProfiles.has(profile.id) ||
+        stoppingProfiles.has(profile.id),
+    );
+    if (blockedProfiles.length > 0) {
+      showErrorToast(
+        t("profiles.export.runningBlocked", {
+          names: blockedProfiles.map((profile) => profile.name).join(", "),
+        }),
+      );
+      return;
+    }
+
+    const now = new Date();
+    const pad = (value: number) => value.toString().padStart(2, "0");
+    const defaultName = `dudu-profiles-${now.getFullYear()}${pad(
+      now.getMonth() + 1,
+    )}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.zip`;
+
+    const destinationPath = await save({
+      defaultPath: defaultName,
+      filters: [
+        {
+          name: t("profiles.export.zipFilter"),
+          extensions: ["zip"],
+        },
+      ],
+      title: t("profiles.export.saveTitle"),
+    });
+
+    if (!destinationPath) return;
+
+    setIsExportingProfiles(true);
+    try {
+      const result = await invoke<ExportProfilesResult>("export_profiles", {
+        profileIds: selectedProfiles,
+        destinationPath,
+      });
+      showSuccessToast(
+        t("profiles.export.success", { count: result.exported_count }),
+        {
+          description: result.destination_path,
+        },
+      );
+      onSelectedProfilesChange([]);
+    } catch (error) {
+      console.error("Failed to export profiles:", error);
+      showErrorToast(translateBackendError(t, error));
+    } finally {
+      setIsExportingProfiles(false);
+    }
+  }, [
+    launchingProfiles,
+    onSelectedProfilesChange,
+    profiles,
+    runningProfiles,
+    selectedProfiles,
+    stoppingProfiles,
+    t,
+  ]);
 
   const handleRename = React.useCallback(async () => {
     if (!profileToRename || !newProfileName.trim()) return;
@@ -2911,117 +3007,188 @@ export function ProfilesDataTable({
   return (
     <>
       <div className="relative flex-1 min-h-0 flex flex-col">
-        <div
-          ref={scrollParentRef}
-          className="overflow-auto relative flex-1 min-h-0 scroll-fade"
-          style={
-            {
-              // Sticky table header is 32px tall (h-8); shift the top
-              // fade band below it so the header stays fully opaque and
-              // only body rows fade as they scroll past.
-              "--scroll-fade-top-offset": "32px",
-            } as React.CSSProperties
-          }
-        >
-          <Table className="table-fixed">
-            <TableHeader className="overflow-visible sticky top-0 z-10 bg-background [&_tr]:border-0">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow
-                  key={headerGroup.id}
-                  className="overflow-visible !border-0"
-                >
-                  {headerGroup.headers.map((header) => {
-                    return (
-                      <TableHead
-                        key={header.id}
-                        style={{
-                          width: header.column.columnDef.size
-                            ? `${header.column.getSize()}px`
-                            : undefined,
-                        }}
-                      >
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext(),
-                            )}
-                      </TableHead>
-                    );
-                  })}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody className="overflow-visible">
-              {sortedRows.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-24 text-center"
+        {/* View mode toggle bar */}
+        {profiles.length > 0 && viewMode && onViewModeChange && (
+          <div className="flex items-center justify-between pb-3 shrink-0">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                {t("dashboard.grid.title")}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {t("dashboard.grid.description")}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={cn(
+                  "p-2 rounded-lg transition-colors",
+                  viewMode === "list"
+                    ? "bg-muted text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => onViewModeChange("list")}
+                title={t("dashboard.viewToggle.list")}
+              >
+                <LuList className="size-5" />
+              </button>
+              <button
+                type="button"
+                className={cn(
+                  "p-2 rounded-lg transition-colors",
+                  viewMode === "grid"
+                    ? "bg-muted text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => onViewModeChange("grid")}
+                title={t("dashboard.viewToggle.grid")}
+              >
+                <LuTable className="size-5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Card grid view (empty state when no profiles) */}
+        {viewMode === "grid" && profiles.length === 0 && (
+          <EmptyState onCreateProfile={onCreateProfile ?? (() => {})} />
+        )}
+
+        {viewMode === "grid" && profiles.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6 overflow-auto flex-1 min-h-0">
+            {profiles.map((profile) => (
+              <ProfileCard
+                key={profile.id}
+                profile={profile}
+                runningProfiles={runningProfiles}
+                onLaunch={onLaunchProfile}
+                onKill={onKillProfile}
+                onInfo={(p) => setProfileForInfoDialog(p)}
+                onConfigure={onConfigureCamoufox}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Table list view */}
+        {viewMode !== "grid" && (
+          <div
+            ref={scrollParentRef}
+            className="overflow-auto relative flex-1 min-h-0 scroll-fade"
+            style={
+              {
+                // Sticky table header is 32px tall (h-8); shift the top
+                // fade band below it so the header stays fully opaque and
+                // only body rows fade as they scroll past.
+                "--scroll-fade-top-offset": "32px",
+              } as React.CSSProperties
+            }
+          >
+            <Table className="table-fixed">
+              <TableHeader className="overflow-visible sticky top-0 z-10 bg-background [&_tr]:border-0">
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <TableRow
+                    key={headerGroup.id}
+                    className="overflow-visible !border-0"
                   >
-                    {t("profiles.table.empty")}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                <>
-                  {paddingTop > 0 && (
-                    <tr style={{ height: `${paddingTop}px` }}>
-                      <td colSpan={columns.length} />
-                    </tr>
-                  )}
-                  {virtualRows.map((virtualRow) => {
-                    const row = sortedRows[virtualRow.index];
-                    const rowIsCrossOs = isCrossOsProfile(row.original);
-                    const crossOsTitle = rowIsCrossOs
-                      ? t("crossOs.viewOnly", {
-                          os: getOSDisplayName(
-                            row.original.host_os ||
-                              row.original.camoufox_config?.os ||
-                              row.original.wayfern_config?.os ||
-                              "",
-                          ),
-                        })
-                      : undefined;
-                    return (
-                      <TableRow
-                        key={row.id}
-                        data-state={row.getIsSelected() && "selected"}
-                        title={crossOsTitle}
-                        style={{ height: `${ROW_HEIGHT}px` }}
-                        className={cn(
-                          "overflow-visible hover:bg-accent/50 !border-0",
-                          rowIsCrossOs && "opacity-60",
-                        )}
-                      >
-                        {row.getVisibleCells().map((cell) => (
-                          <TableCell
-                            key={cell.id}
-                            className="overflow-visible py-0"
-                            style={{
-                              width: cell.column.columnDef.size
-                                ? `${cell.column.getSize()}px`
-                                : undefined,
-                            }}
-                          >
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext(),
-                            )}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    );
-                  })}
-                  {paddingBottom > 0 && (
-                    <tr style={{ height: `${paddingBottom}px` }}>
-                      <td colSpan={columns.length} />
-                    </tr>
-                  )}
-                </>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                    {headerGroup.headers.map((header) => {
+                      return (
+                        <TableHead
+                          key={header.id}
+                          style={{
+                            width: header.column.columnDef.size
+                              ? `${header.column.getSize()}px`
+                              : undefined,
+                          }}
+                        >
+                          {header.isPlaceholder
+                            ? null
+                            : flexRender(
+                                header.column.columnDef.header,
+                                header.getContext(),
+                              )}
+                        </TableHead>
+                      );
+                    })}
+                  </TableRow>
+                ))}
+              </TableHeader>
+              <TableBody className="overflow-visible">
+                {sortedRows.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={columns.length}
+                      className="h-24 text-center"
+                    >
+                      {t("profiles.table.empty")}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  <>
+                    {paddingTop > 0 && (
+                      <tr style={{ height: `${paddingTop}px` }}>
+                        <td colSpan={columns.length} />
+                      </tr>
+                    )}
+                    {virtualRows.map((virtualRow) => {
+                      const row = sortedRows[virtualRow.index];
+                      const rowIsCrossOs = isCrossOsProfile(row.original);
+                      const crossOsTitle = rowIsCrossOs
+                        ? t("crossOs.viewOnly", {
+                            os: getOSDisplayName(
+                              row.original.host_os ||
+                                row.original.camoufox_config?.os ||
+                                row.original.wayfern_config?.os ||
+                                "",
+                            ),
+                          })
+                        : undefined;
+                      return (
+                        <TableRow
+                          key={row.id}
+                          data-state={row.getIsSelected() && "selected"}
+                          title={crossOsTitle}
+                          style={{ height: `${ROW_HEIGHT}px` }}
+                          className={cn(
+                            "overflow-visible hover:bg-accent/50 !border-0",
+                            rowIsCrossOs && "opacity-60",
+                          )}
+                        >
+                          {row.getVisibleCells().map((cell) => (
+                            <TableCell
+                              key={cell.id}
+                              className="overflow-visible py-0"
+                              style={{
+                                width: cell.column.columnDef.size
+                                  ? `${cell.column.getSize()}px`
+                                  : undefined,
+                              }}
+                            >
+                              {flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext(),
+                              )}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      );
+                    })}
+                    {paddingBottom > 0 && (
+                      <tr style={{ height: `${paddingBottom}px` }}>
+                        <td colSpan={columns.length} />
+                      </tr>
+                    )}
+                  </>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+
+        {/* Show empty state in list mode too when no profiles, if no grid mode is active */}
+        {viewMode === "list" && profiles.length === 0 && (
+          <EmptyState onCreateProfile={onCreateProfile ?? (() => {})} />
+        )}
       </div>
       <DeleteConfirmationDialog
         isOpen={profileToDelete !== null}
@@ -3131,6 +3298,16 @@ export function ProfilesDataTable({
             <LuCookie />
           </DataTableActionBarAction>
         )}
+        <DataTableActionBarAction
+          tooltip={t("profiles.actionBar.export")}
+          onClick={() => {
+            void handleExportSelectedProfiles();
+          }}
+          size="icon"
+          isPending={isExportingProfiles}
+        >
+          <LuDownload />
+        </DataTableActionBarAction>
         {onBulkDelete && (
           <DataTableActionBarAction
             tooltip={t("common.buttons.delete")}

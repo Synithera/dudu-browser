@@ -30,6 +30,7 @@ pub struct DownloadProgress {
   pub stage: String, // "downloading", "extracting", "verifying"
 }
 
+#[allow(dead_code)]
 pub struct Downloader {
   client: Client,
   api_client: &'static ApiClient,
@@ -113,72 +114,24 @@ impl Downloader {
   pub async fn resolve_download_url(
     &self,
     browser_type: BrowserType,
-    version: &str,
-    _download_info: &DownloadInfo,
+    _version: &str,
+    download_info: &DownloadInfo,
   ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-    match browser_type {
-      BrowserType::Camoufox => {
-        // For Camoufox, verify the asset exists and find the correct download URL
-        let releases = self
-          .api_client
-          .fetch_camoufox_releases_with_caching(true)
-          .await?;
+    if browser_type == BrowserType::Wayfern {
+      log::info!("Fetching Wayfern download URL from API...");
+      let version_info = self
+        .api_client
+        .fetch_wayfern_version_with_caching(false)
+        .await
+        .map_err(|e| format!("Failed to fetch Wayfern version: {e}"))?;
 
-        let release = releases
-          .iter()
-          .find(|r| r.tag_name == version)
-          .or_else(|| {
-            log::info!("Camoufox: requested version {version} not found, using latest available");
-            releases.first()
-          })
-          .ok_or("No Camoufox releases found".to_string())?;
-
-        // Get platform and architecture info
-        let (os, arch) = Self::get_platform_info();
-
-        // Find the appropriate asset
-        let asset_url = self
-          .find_camoufox_asset(&release.assets, &os, &arch)
-          .ok_or(format!(
-            "No compatible asset found for Camoufox version {version} on {os}/{arch}"
-          ))?;
-
-        Ok(asset_url)
-      }
-      BrowserType::Wayfern => {
-        // For Wayfern, get the download URL from version.json
-        let version_info = self
-          .api_client
-          .fetch_wayfern_version_with_caching(true)
-          .await?;
-
-        if version_info.version != version {
-          log::info!(
-            "Wayfern: requested version {version}, using available version {}",
-            version_info.version
-          );
-        }
-
-        // Get the download URL for current platform
-        let download_url = self
-          .api_client
-          .get_wayfern_download_url(&version_info)
-          .ok_or_else(|| {
-            let (os, arch) = Self::get_platform_info();
-            format!(
-              "No compatible download found for Wayfern on {os}/{arch}. Available platforms: {}",
-              version_info
-                .downloads
-                .iter()
-                .filter_map(|(k, v)| if v.is_some() { Some(k.as_str()) } else { None })
-                .collect::<Vec<_>>()
-                .join(", ")
-            )
-          })?;
-
-        Ok(download_url)
-      }
+      return self
+        .api_client
+        .get_wayfern_download_url(&version_info)
+        .ok_or_else(|| "No Wayfern download available for current platform".into());
     }
+
+    Ok(download_info.url.clone())
   }
 
   /// Get platform and architecture information
@@ -545,40 +498,7 @@ impl Downloader {
       return Err("Please accept Wayfern Terms and Conditions before downloading browsers".into());
     }
 
-    // For Wayfern/Camoufox, resolve the actual available version from the API
-    let version = if browser_str == "wayfern" {
-      match self
-        .api_client
-        .fetch_wayfern_version_with_caching(true)
-        .await
-      {
-        Ok(info) if info.version != version => {
-          log::info!(
-            "Wayfern: requested {version}, using available {}",
-            info.version
-          );
-          info.version
-        }
-        _ => version,
-      }
-    } else if browser_str == "camoufox" {
-      match self
-        .api_client
-        .fetch_camoufox_releases_with_caching(true)
-        .await
-      {
-        Ok(releases) if !releases.is_empty() && releases[0].tag_name != version => {
-          log::info!(
-            "Camoufox: requested {version}, using available {}",
-            releases[0].tag_name
-          );
-          releases[0].tag_name.clone()
-        }
-        _ => version,
-      }
-    } else {
-      version
-    };
+    // For Wayfern/Camoufox, use the requested version directly without API resolution
 
     // Check if this browser-version pair is already being downloaded
     let download_key = format!("{browser_str}-{version}");

@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   close-non-compliant:
-    if: github.repository == 'zhom/donutbrowser'
+    if: github.repository == 'zhom/dudubrowser'
     runs-on: ubuntu-latest
     steps:
       - name: Close non-compliant issues and PRs after 24 hours

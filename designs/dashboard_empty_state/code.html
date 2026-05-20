@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FAFAFA;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(8px);
+        }
+        .empty-state-gradient {
+            background: radial-gradient(circle at center, rgba(0, 97, 165, 0.03) 0%, transparent 70%);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary-fixed-dim": "#a0caff",
+                        "surface-container": "#eeeeee",
+                        "surface": "#f9f9f9",
+                        "on-error": "#ffffff",
+                        "tertiary-fixed-dim": "#c8c6c6",
+                        "on-primary": "#ffffff",
+                        "on-primary-fixed-variant": "#00497e",
+                        "on-tertiary-fixed": "#1b1c1c",
+                        "surface-container-lowest": "#ffffff",
+                        "inverse-surface": "#2f3131",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#474747",
+                        "on-primary-fixed": "#001c37",
+                        "on-error-container": "#93000a",
+                        "surface-container-low": "#f3f3f3",
+                        "tertiary-container": "#757474",
+                        "surface-tint": "#0061a5",
+                        "on-secondary-fixed": "#291800",
+                        "outline": "#717782",
+                        "on-secondary-fixed-variant": "#633f00",
+                        "background": "#f9f9f9",
+                        "tertiary": "#5c5c5c",
+                        "primary-container": "#2b78bf",
+                        "secondary-container": "#feae2c",
+                        "surface-bright": "#f9f9f9",
+                        "primary": "#005ea1",
+                        "surface-container-high": "#e8e8e8",
+                        "primary-fixed": "#d2e4ff",
+                        "secondary-fixed-dim": "#ffb955",
+                        "on-surface-variant": "#414751",
+                        "secondary": "#835500",
+                        "inverse-primary": "#a0caff",
+                        "surface-dim": "#dadada",
+                        "surface-variant": "#e2e2e2",
+                        "on-primary-container": "#fdfcff",
+                        "inverse-on-surface": "#f0f1f1",
+                        "on-background": "#1a1c1c",
+                        "outline-variant": "#c1c7d2",
+                        "on-surface": "#1a1c1c",
+                        "on-tertiary-container": "#fffcfb",
+                        "on-secondary-container": "#6b4500",
+                        "on-tertiary": "#ffffff",
+                        "surface-container-highest": "#e2e2e2",
+                        "error-container": "#ffdad6",
+                        "secondary-fixed": "#ffddb4",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed": "#e4e2e1"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding-desktop": "2.5rem",
+                        "container-padding-mobile": "1.25rem",
+                        "gutter": "1.5rem",
+                        "unit": "8px",
+                        "stack-md": "1rem",
+                        "stack-lg": "2rem",
+                        "stack-sm": "0.5rem"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "fontWeight": "500"}]
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-surface text-on-surface">
+<div class="flex h-screen overflow-hidden">
+<!-- SideNavBar -->
+<aside class="docked h-screen w-64 left-0 top-0 bg-surface-container-low dark:bg-surface-container-lowest flex flex-col h-full py-8 px-4 flex-shrink-0">
+<div class="mb-10 px-2">
+<h1 class="font-headline-md text-headline-md font-bold text-primary dark:text-primary-fixed-dim">Dudu Browser</h1>
+<p class="font-label-md text-label-md text-on-surface-variant">Anti-detect</p>
+</div>
+<nav class="flex-1 space-y-2">
+<!-- Profiles is Active -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary dark:text-primary-fixed-dim font-bold border-r-4 border-primary dark:border-primary-fixed-dim bg-surface-container-high/40 transition-all duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="browser_updated">browser_updated</span>
+<span class="font-label-md text-label-md">Profiles</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-variant/50 transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="language">language</span>
+<span class="font-label-md text-label-md">Proxies</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-variant/50 transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-variant/50 transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="more_horiz">more_horiz</span>
+<span class="font-label-md text-label-md">Advanced</span>
+</a>
+</nav>
+<div class="mt-auto px-2">
+<button class="w-full bg-primary text-on-primary py-3 rounded-lg font-label-md text-label-md flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-all">
+<span class="material-symbols-outlined" data-icon="add">add</span>
+                    Create Profile
+                </button>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col overflow-hidden">
+<!-- TopNavBar -->
+<header class="flex justify-between items-center h-16 w-full px-container-padding-desktop sticky top-0 z-50 bg-surface dark:bg-surface-bright shadow-sm dark:shadow-none">
+<div class="flex items-center gap-6 flex-1">
+<div class="relative w-full max-w-md">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-body-md" data-icon="search">search</span>
+<input class="w-full bg-surface-container-low border-none rounded-full py-2 pl-10 pr-4 text-body-md focus:ring-2 focus:ring-primary-container" placeholder="Search profiles..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-on-surface-variant hover:bg-surface-container-high p-2 rounded-full transition-colors">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button class="flex items-center gap-2 text-on-surface-variant hover:bg-surface-container-high px-3 py-1.5 rounded-full transition-colors">
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+<span class="font-label-md text-label-md">User Account</span>
+</button>
+<div class="h-8 w-[1px] bg-outline-variant mx-2"></div>
+<button class="text-primary font-label-md text-label-md hover:underline">Help</button>
+</div>
+</header>
+<!-- Canvas -->
+<section class="flex-1 overflow-y-auto p-container-padding-desktop empty-state-gradient flex items-center justify-center">
+<div class="max-w-2xl w-full flex flex-col items-center text-center">
+<!-- Empty State Illustration -->
+<div class="relative mb-stack-lg w-full max-w-md aspect-square rounded-3xl overflow-hidden shadow-sm border border-outline-variant/30">
+<img class="w-full h-full object-cover grayscale-[0.2] opacity-90" data-alt="A clean, minimalist 3D isometric illustration of a floating digital browser window with futuristic safety shields and locks. The scene is bathed in soft, high-key studio lighting with a palette of pristine whites, primary blues, and warm orange accents. The atmosphere is professional, secure, and approachable, echoing the aesthetic of high-end productivity software interfaces. Soft ambient occlusion shadows ground the objects in a vast, airy digital workspace." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB-ErTWmGztj0nISbxYf65ebXYN7xNV0ZW-8wQUW6MruHjewpVEj3eppcxWDNtjeFU2LFlFfVwiPVMO9KCG4kHKL8CTcwdkHe7mVDgLk4dK5kS6MBoEu1sM3qlbtlhWs9_KEGd-Th4KzdjdvKDl4A5LZ1K7LZAFdyqn0ZTEXB076Vr4VR8fr1onYdaiJkAxKoTJU4TPID5mdJ22MsbUsMpwae_BTHhb8KqT6upprtSQS4BEc3TjzdjMjO903VztKa1Fc2pzeA1anOTC"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent"></div>
+</div>
+<h2 class="font-headline-lg text-headline-lg text-on-surface mb-stack-sm">No profiles yet</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant mb-stack-lg max-w-md">
+                        Create your first isolated browser profile to get started with secure and private browsing.
+                    </p>
+<div class="flex flex-col sm:flex-row gap-4">
+<button class="bg-secondary-container text-on-secondary-container px-8 py-4 rounded-xl font-headline-md text-headline-md flex items-center gap-3 shadow-md hover:shadow-lg transition-all duration-200 active:opacity-80" onclick="this.classList.add('scale-95'); setTimeout(()=&gt;this.classList.remove('scale-95'), 150)">
+<span class="material-symbols-outlined" data-icon="add_circle" data-weight="fill" style="font-variation-settings: 'FILL' 1;">add_circle</span>
+                            Create First Profile
+                        </button>
+</div>
+<!-- Quick Help Tips -->
+<div class="mt-20 grid grid-cols-1 md:grid-cols-3 gap- gutter w-full">
+<div class="p-6 rounded-2xl glass-card border border-outline-variant/20 text-left transition-transform hover:-translate-y-1">
+<span class="material-symbols-outlined text-primary mb-3 text-headline-md" data-icon="security">security</span>
+<h4 class="font-label-md text-label-md text-on-surface mb-1">Total Isolation</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Each profile has unique fingerprints and separate storage.</p>
+</div>
+<div class="p-6 rounded-2xl glass-card border border-outline-variant/20 text-left transition-transform hover:-translate-y-1">
+<span class="material-symbols-outlined text-primary mb-3 text-headline-md" data-icon="vpn_lock">vpn_lock</span>
+<h4 class="font-label-md text-label-md text-on-surface mb-1">Proxy Support</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Bind specific proxies to profiles for regional access.</p>
+</div>
+<div class="p-6 rounded-2xl glass-card border border-outline-variant/20 text-left transition-transform hover:-translate-y-1">
+<span class="material-symbols-outlined text-primary mb-3 text-headline-md" data-icon="auto_awesome">auto_awesome</span>
+<h4 class="font-label-md text-label-md text-on-surface mb-1">Smart Fingerprints</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Automatically generate realistic browser parameters.</p>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<!-- Interaction Script -->
+<script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Ripple effect logic or other micro-interactions could go here
+            console.log('Dudu Browser Dashboard Loaded');
+        });
+    </script>
+</body></html>

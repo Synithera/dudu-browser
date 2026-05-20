@@ -22,7 +22,7 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "system",
+  theme: "light",
   setTheme: () => {},
 });
 
@@ -35,7 +35,7 @@ interface CustomThemeProviderProps {
 }
 
 function resolveSystemTheme(): "light" | "dark" {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
@@ -50,7 +50,7 @@ function applyClassToHtml(theme: string) {
 
 export function CustomThemeProvider({ children }: CustomThemeProviderProps) {
   const [isLoading, setIsLoading] = useState(true);
-  const [theme, setThemeState] = useState("system");
+  const [theme, setThemeState] = useState("light");
 
   const setTheme = useCallback((newTheme: string) => {
     setThemeState(newTheme);
@@ -67,7 +67,7 @@ export function CustomThemeProvider({ children }: CustomThemeProviderProps) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         const settings = await invoke<AppSettings>("get_app_settings");
-        const themeValue = settings?.theme ?? "system";
+        const themeValue = settings?.theme ?? "light";
 
         if (themeValue === "custom") {
           setThemeState("custom");
@@ -94,7 +94,7 @@ export function CustomThemeProvider({ children }: CustomThemeProviderProps) {
         }
       } catch (error) {
         console.warn(
-          "Failed to load theme settings; defaulting to system:",
+          "Failed to load theme settings; defaulting to light:",
           error,
         );
         applyClassToHtml("system");

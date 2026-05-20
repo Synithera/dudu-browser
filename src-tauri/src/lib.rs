@@ -44,7 +44,6 @@ mod wayfern_manager;
 mod wayfern_terms;
 // mod theme_detector; // removed: theme detection handled in webview via CSS prefers-color-scheme
 pub mod cloud_auth;
-mod commercial_license;
 mod cookie_manager;
 pub mod daemon;
 pub mod daemon_client;
@@ -66,11 +65,11 @@ use browser_runner::{
 };
 
 use profile::manager::{
-  check_browser_status, clone_profile, create_browser_profile_new, delete_profile,
-  list_browser_profiles, rename_profile, update_camoufox_config, update_profile_dns_blocklist,
-  update_profile_launch_hook, update_profile_note, update_profile_proxy,
-  update_profile_proxy_bypass_rules, update_profile_tags, update_profile_vpn,
-  update_wayfern_config,
+  check_browser_status, clone_profile, create_browser_profile_new, delete_profile, export_profiles,
+  import_profiles, inspect_profile_export, list_browser_profiles, rename_profile,
+  update_camoufox_config, update_profile_dns_blocklist, update_profile_launch_hook,
+  update_profile_note, update_profile_proxy, update_profile_proxy_bypass_rules,
+  update_profile_tags, update_profile_vpn, update_wayfern_config,
 };
 
 use profile::password::{
@@ -413,27 +412,6 @@ async fn accept_wayfern_terms() -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn get_commercial_trial_status(
-  app_handle: tauri::AppHandle,
-) -> Result<commercial_license::TrialStatus, String> {
-  commercial_license::CommercialLicenseManager::instance()
-    .get_trial_status(&app_handle)
-    .await
-}
-
-#[tauri::command]
-async fn acknowledge_trial_expiration(app_handle: tauri::AppHandle) -> Result<(), String> {
-  commercial_license::CommercialLicenseManager::instance()
-    .acknowledge_expiration(&app_handle)
-    .await
-}
-
-#[tauri::command]
-fn has_acknowledged_trial_expiration(app_handle: tauri::AppHandle) -> Result<bool, String> {
-  commercial_license::CommercialLicenseManager::instance().has_acknowledged(&app_handle)
-}
-
-#[tauri::command]
 async fn start_mcp_server(app_handle: tauri::AppHandle) -> Result<u16, String> {
   mcp_server::McpServer::instance().start(app_handle).await
 }
@@ -483,7 +461,7 @@ fn claude_desktop_extension_dir() -> Option<std::path::PathBuf> {
         .join("Application Support")
         .join("Claude")
         .join("Claude Extensions")
-        .join("local.mcpb.donut-browser.donut-browser")
+        .join("local.mcpb.dudu-browser.dudu-browser")
     })
   }
   #[cfg(target_os = "windows")]
@@ -492,7 +470,7 @@ fn claude_desktop_extension_dir() -> Option<std::path::PathBuf> {
       std::path::PathBuf::from(appdata)
         .join("Claude")
         .join("Claude Extensions")
-        .join("local.mcpb.donut-browser.donut-browser")
+        .join("local.mcpb.dudu-browser.dudu-browser")
     })
   }
   #[cfg(target_os = "linux")]
@@ -500,7 +478,7 @@ fn claude_desktop_extension_dir() -> Option<std::path::PathBuf> {
     dirs::config_dir().map(|c| {
       c.join("Claude")
         .join("Claude Extensions")
-        .join("local.mcpb.donut-browser.donut-browser")
+        .join("local.mcpb.dudu-browser.dudu-browser")
     })
   }
 }
@@ -532,11 +510,11 @@ async fn add_mcp_to_claude_desktop_internal(app_handle: &tauri::AppHandle) -> Re
 
   let manifest = serde_json::json!({
     "manifest_version": "0.3",
-    "name": "donut-browser",
-    "display_name": "Donut Browser",
+    "name": "dudu-browser",
+    "display_name": "Dudu Browser",
     "version": env!("CARGO_PKG_VERSION"),
-    "description": "Control Donut Browser profiles, proxies, and automation via MCP",
-    "author": { "name": "Donut Browser" },
+    "description": "Control Dudu Browser profiles, proxies, and automation via MCP",
+    "author": { "name": "Dudu Browser" },
     "tools_generated": true,
     "server": {
       "type": "node",
@@ -602,7 +580,7 @@ rl.on("close", () => setTimeout(() => process.exit(0), 500));
     .map_err(|e| format!("Failed to write bridge script: {e}"))?;
 
   // Update the extensions-installations.json registry so Claude Desktop picks it up
-  update_claude_extensions_registry("local.mcpb.donut-browser.donut-browser", Some(manifest))?;
+  update_claude_extensions_registry("local.mcpb.dudu-browser.dudu-browser", Some(manifest))?;
 
   Ok(())
 }
@@ -612,7 +590,7 @@ fn remove_mcp_from_claude_desktop_internal() -> Result<(), String> {
   if ext_dir.exists() {
     std::fs::remove_dir_all(&ext_dir).map_err(|e| format!("Failed to remove extension: {e}"))?;
   }
-  update_claude_extensions_registry("local.mcpb.donut-browser.donut-browser", None)?;
+  update_claude_extensions_registry("local.mcpb.dudu-browser.dudu-browser", None)?;
   Ok(())
 }
 
@@ -987,7 +965,7 @@ async fn check_vpn_validity(
       }
       Err(error) => {
         log::warn!(
-          "VPN validation attempt {} failed to fetch public IP through donut-proxy: {}",
+          "VPN validation attempt {} failed to fetch public IP through dudu-proxy: {}",
           attempt + 1,
           error
         );
@@ -1229,8 +1207,8 @@ pub fn run() {
       // Create the main window programmatically
       #[allow(unused_variables)]
       let win_builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-        .title("Donut Browser")
-        .inner_size(880.0, 500.0)
+        .title("Dudu Browser")
+        .inner_size(1320.0, 750.0)
         .resizable(false)
         .fullscreen(false)
         .center()
@@ -1393,7 +1371,7 @@ pub fn run() {
 
       // Kill orphaned proxy and VPN worker processes from previous app runs.
       // Since active_proxies is an in-memory map that starts empty, any running
-      // donut-proxy workers on disk must be orphans the current app can't track.
+      // dudu-proxy workers on disk must be orphans the current app can't track.
       // Without this cleanup, users on Windows accumulate dozens of idle workers
       // (one per profile launch) that the periodic cleanup won't touch because
       // profile-associated workers are deliberately skipped to avoid regressions.
@@ -1670,13 +1648,13 @@ pub fn run() {
 
       // Periodically broadcast browser running status to the frontend.
       // When no profiles have stored PIDs (nothing was ever launched this
-      // session), we use a long interval (30s) to avoid burning CPU on
+      // session), we use a longer interval (15s) to avoid burning CPU on
       // full process-table scans via sysinfo. Once any profile is running
-      // we switch to the fast interval (5s) for responsive UI updates.
+      // we switch to the fast interval (2s) for responsive UI updates.
       let app_handle_status = app.handle().clone();
       tauri::async_runtime::spawn(async move {
-        const FAST_INTERVAL_SECS: u64 = 5;
-        const IDLE_INTERVAL_SECS: u64 = 30;
+        const FAST_INTERVAL_SECS: u64 = 2;
+        const IDLE_INTERVAL_SECS: u64 = 15;
 
         let mut interval =
           tokio::time::interval(tokio::time::Duration::from_secs(FAST_INTERVAL_SECS));
@@ -1960,6 +1938,9 @@ pub fn run() {
       cancel_download,
       delete_profile,
       clone_profile,
+      export_profiles,
+      inspect_profile_export,
+      import_profiles,
       check_browser_exists,
       create_browser_profile_new,
       list_browser_profiles,
@@ -2081,9 +2062,6 @@ pub fn run() {
       check_wayfern_terms_accepted,
       check_wayfern_downloaded,
       accept_wayfern_terms,
-      get_commercial_trial_status,
-      acknowledge_trial_expiration,
-      has_acknowledged_trial_expiration,
       start_mcp_server,
       stop_mcp_server,
       get_mcp_server_status,

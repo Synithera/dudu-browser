@@ -41,9 +41,6 @@ pub struct AppSettings {
   pub sync_server_url: Option<String>, // URL of the sync server
   #[serde(default)]
   pub first_launch_timestamp: Option<u64>, // Unix epoch seconds when app was first launched
-  #[serde(default)]
-  pub commercial_trial_acknowledged: bool, // Has user dismissed the trial expiration modal
-  #[serde(default)]
   pub mcp_enabled: bool, // Enable MCP (Model Context Protocol) server
   #[serde(default)]
   pub mcp_port: Option<u16>, // Port for MCP server (default 51080)
@@ -71,7 +68,7 @@ pub struct SyncSettings {
 }
 
 fn default_theme() -> String {
-  "system".to_string()
+  "light".to_string()
 }
 
 fn default_api_port() -> u16 {
@@ -82,14 +79,13 @@ impl Default for AppSettings {
   fn default() -> Self {
     Self {
       set_as_default_browser: false,
-      theme: "system".to_string(),
+      theme: "light".to_string(),
       custom_theme: None,
       api_enabled: false,
       api_port: 10108,
       api_token: None,
       sync_server_url: None,
       first_launch_timestamp: None,
-      commercial_trial_acknowledged: false,
       mcp_enabled: false,
       mcp_port: None,
       mcp_token: None,
@@ -195,7 +191,7 @@ impl SettingsManager {
   }
 
   fn get_vault_password() -> String {
-    env!("DONUT_BROWSER_VAULT_PASSWORD").to_string()
+    env!("DUDU_BROWSER_VAULT_PASSWORD").to_string()
   }
 
   pub async fn generate_api_token(
@@ -1128,8 +1124,8 @@ mod tests {
       "Default should not set as default browser"
     );
     assert_eq!(
-      default_settings.theme, "system",
-      "Default theme should be system"
+      default_settings.theme, "light",
+      "Default theme should be light"
     );
   }
 
@@ -1162,7 +1158,7 @@ mod tests {
       !settings.set_as_default_browser,
       "Should return default settings"
     );
-    assert_eq!(settings.theme, "system", "Should return default theme");
+    assert_eq!(settings.theme, "light", "Should return default theme");
   }
 
   #[test]
@@ -1178,7 +1174,6 @@ mod tests {
       api_token: None,
       sync_server_url: None,
       first_launch_timestamp: None,
-      commercial_trial_acknowledged: false,
       mcp_enabled: false,
       mcp_port: None,
       mcp_token: None,
@@ -1292,7 +1287,7 @@ mod tests {
       "Should return default settings for corrupted file"
     );
     assert_eq!(
-      settings.theme, "system",
+      settings.theme, "light",
       "Should return default theme for corrupted file"
     );
   }

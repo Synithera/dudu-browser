@@ -2,13 +2,13 @@
 
 ## Reporting Security Issues
 
-Thanks for helping make Donut Browser safe for everyone! ❤️
+Thanks for helping make Dudu Browser safe for everyone! ❤️
 
-I take the security of Donut Browser seriously. If you believe you have found a security vulnerability in Donut Browser, please report it to me through coordinated disclosure.
+I take the security of Dudu Browser seriously. If you believe you have found a security vulnerability in Dudu Browser, please report it to me through coordinated disclosure.
 
 **Please do not report security vulnerabilities through public GitHub issues, discussions, or pull requests.**
 
-Instead, please send an email to **[contact@donutbrowser.com](mailto:contact@donutbrowser.com)** with the subject line "Security Vulnerability Report".
+Instead, please send an email to **[contact@dudubrowser.com](mailto:contact@dudubrowser.com)** with the subject line "Security Vulnerability Report".
 
 Please include as much of the information listed below as you can to help me better understand and resolve the issue:
 
@@ -32,9 +32,9 @@ This information will help me triage your report more quickly.
 
 ## Contact
 
-For urgent security matters, please contact me at **[contact@donutbrowser.com](mailto:contact@donutbrowser.com)**.
+For urgent security matters, please contact me at **[contact@dudubrowser.com](mailto:contact@dudubrowser.com)**.
 
 For general questions about this security policy, you can also reach out through:
 
-- [GitHub Issues](https://github.com/zhom/donutbrowser/issues) (for non-security questions only)
-- [GitHub Discussions](https://github.com/zhom/donutbrowser/discussions)
+- [GitHub Issues](https://github.com/zhom/dudubrowser/issues) (for non-security questions only)
+- [GitHub Discussions](https://github.com/zhom/dudubrowser/discussions)

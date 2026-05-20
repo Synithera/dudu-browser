@@ -105,9 +105,9 @@ function _OSIcon({ os }: { os: string }) {
 
 function InfoCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-muted/50 border px-3 py-2.5">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-sm mt-0.5 truncate">{value}</p>
+    <div className="rounded-xl bg-card border border-border px-4 py-3 flex flex-col gap-1">
+      <p className="text-xs text-muted-foreground font-medium">{label}</p>
+      <p className="text-sm font-medium truncate">{value}</p>
     </div>
   );
 }
@@ -122,8 +122,8 @@ function formatBytes(bytes: number): string {
 }
 
 /**
- * Shows the total bytes routed through Donut's local proxy worker for this
- * profile. Only counts traffic flowing through the donut-proxy binary — not
+ * Shows the total bytes routed through Dudu's local proxy worker for this
+ * profile. Only counts traffic flowing through the dudu-proxy binary — not
  * the browser's full network usage, hence the "Local" qualifier.
  */
 function LocalDataTransferCard({
@@ -478,7 +478,7 @@ export function ProfileInfoDialog({
     >
       <DialogContent
         hideClose
-        className="sm:max-w-3xl w-[720px] max-w-[720px] h-[480px] max-h-[480px] flex flex-col p-0 gap-0 overflow-hidden"
+        className="sm:max-w-4xl w-full max-w-4xl h-[600px] max-h-[600px] flex flex-col p-0 gap-0 overflow-hidden"
       >
         <ProfileInfoLayout
           profile={profile}
@@ -688,42 +688,60 @@ function ProfileInfoLayout({
 
   return (
     <>
-      {/* Top bar */}
-      <div className="flex items-center gap-2 h-11 px-3 border-b border-border shrink-0">
-        <LuUsers className="size-3.5 text-muted-foreground shrink-0" />
-        <div className="flex items-center gap-1.5 text-xs min-w-0 flex-1">
-          <span className="font-semibold">
-            {t("profileInfo.breadcrumbRoot")}
-          </span>
-          <span className="text-muted-foreground">/</span>
-          <span className="text-muted-foreground truncate">{profile.name}</span>
+      {/* Top bar - hero header */}
+      <div className="flex items-center gap-4 px-6 py-4 border-b border-border shrink-0">
+        {/* Profile icon - 48px card with primary tint */}
+        <div className="rounded-xl bg-primary/10 p-3 shrink-0">
+          <ProfileIcon className="size-7 text-primary" />
         </div>
-        {onCloneProfile && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs gap-1.5"
-            disabled={isDisabled}
-            onClick={() => onCloneProfile(profile)}
+        {/* Middle: profile name, browser badge, status */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-semibold truncate">{profile.name}</h2>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-muted text-xs font-medium shrink-0">
+              {profile.version}
+            </span>
+            {isRunning && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success/10 text-success text-xs font-medium shrink-0">
+                <span className="size-1.5 rounded-full bg-success animate-pulse" />
+                {t("profileInfo.values.activeNow")}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {profile.browser.charAt(0).toUpperCase() + profile.browser.slice(1)}{" "}
+            browser
+          </p>
+        </div>
+        {/* Right: duplicate + close */}
+        <div className="flex items-center gap-2 shrink-0">
+          {onCloneProfile && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-lg text-sm"
+              disabled={isDisabled}
+              onClick={() => onCloneProfile(profile)}
+            >
+              <LuCopy className="size-4 mr-2" />
+              {t("profileInfo.duplicate")}
+            </Button>
+          )}
+          <button
+            type="button"
+            aria-label={t("common.buttons.close")}
+            onClick={onClose}
+            className="grid place-items-center size-9 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-150"
           >
-            <LuCopy className="size-3" />
-            {t("profileInfo.duplicate")}
-          </Button>
-        )}
-        <button
-          type="button"
-          aria-label={t("common.buttons.close")}
-          onClick={onClose}
-          className="grid place-items-center size-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors duration-100"
-        >
-          <LuX className="size-3.5" />
-        </button>
+            <LuX className="size-5" />
+          </button>
+        </div>
       </div>
 
       {/* Body */}
       <div className="flex flex-1 min-h-0">
         {/* Sidebar */}
-        <nav className="w-44 shrink-0 border-r border-border p-2 flex flex-col gap-0.5 overflow-y-auto">
+        <nav className="w-56 shrink-0 border-r border-border p-3 flex flex-col gap-0.5 overflow-y-auto">
           {sidebarItems
             .filter((it) => !it.hidden)
             .map((it) => {
@@ -734,16 +752,16 @@ function ProfileInfoLayout({
                   type="button"
                   onClick={() => setSection(it.id)}
                   className={cn(
-                    "flex items-center gap-2 h-7 px-2 rounded-md text-xs transition-colors duration-100 text-left",
+                    "flex items-center gap-3 h-10 px-3 rounded-lg text-sm transition-colors duration-150 text-left relative",
                     active
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground hover:text-foreground hover:bg-accent/50",
+                      ? "text-primary font-medium bg-primary/5 before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-0.5 before:rounded-full before:bg-primary"
+                      : "text-muted-foreground hover:text-foreground hover:bg-accent/40",
                   )}
                 >
                   <span className="shrink-0">{it.icon}</span>
                   <span className="flex-1 truncate">{it.label}</span>
                   {it.badge && (
-                    <span className="text-[9px] uppercase text-muted-foreground tracking-wide truncate max-w-[60px]">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-muted text-[10px] font-medium text-muted-foreground truncate max-w-[80px] shrink-0">
                       {it.badge}
                     </span>
                   )}
@@ -752,14 +770,14 @@ function ProfileInfoLayout({
             })}
           {deleteAction && (
             <>
-              <div className="my-1 h-px bg-border" />
+              <div className="my-2 h-px bg-border/60" />
               <button
                 type="button"
                 onClick={deleteAction.onClick}
                 disabled={deleteAction.disabled}
-                className="flex items-center gap-2 h-7 px-2 rounded-md text-xs transition-colors duration-100 text-destructive hover:bg-destructive/10 disabled:opacity-50 disabled:pointer-events-none"
+                className="flex items-center gap-3 h-10 px-3 rounded-lg text-sm transition-colors duration-150 text-destructive hover:bg-destructive/10 disabled:opacity-50 disabled:pointer-events-none"
               >
-                <LuTrash2 className="size-3.5 shrink-0" />
+                <LuTrash2 className="size-4 shrink-0" />
                 <span className="flex-1 text-left">
                   {t("profileInfo.sections.delete")}
                 </span>
@@ -769,104 +787,163 @@ function ProfileInfoLayout({
         </nav>
 
         {/* Main */}
-        <div className="flex-1 min-w-0 overflow-y-auto scroll-fade p-4">
+        <div className="flex-1 min-w-0 overflow-y-auto scroll-fade p-6">
+          {/* Overview section - card based layout */}
           {section === "overview" && (
-            <div className="flex flex-col gap-3">
-              {/* Hero */}
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-muted p-2.5 shrink-0">
-                  <ProfileIcon className="size-7 text-foreground" />
+            <div className="flex flex-col gap-4">
+              {/* Hero stats card */}
+              <div className="rounded-xl bg-card border border-border p-6 flex items-center gap-5">
+                <div className="rounded-xl bg-primary/10 p-4 shrink-0">
+                  <ProfileIcon className="size-10 text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="text-base font-semibold truncate">
-                      {profile.name}
-                    </h3>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
-                    <span className="font-mono text-muted-foreground">
+                  <h3 className="text-xl font-semibold">{profile.name}</h3>
+                  <div className="flex flex-wrap items-center gap-2 mt-1 text-sm text-muted-foreground">
+                    <span className="font-mono text-xs bg-muted/60 px-1.5 py-0.5 rounded">
                       {profile.version}
                     </span>
+                    <span>
+                      {profile.browser.charAt(0).toUpperCase() +
+                        profile.browser.slice(1)}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span
+                        className={cn(
+                          "size-2 rounded-full",
+                          isRunning ? "bg-success" : "bg-muted-foreground/40",
+                        )}
+                      />
+                      {isRunning
+                        ? t("profileInfo.values.activeNow")
+                        : t("profileInfo.values.never")}
+                    </span>
+                  </div>
+                  {/* ID row */}
+                  <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground">
+                    <span className="uppercase tracking-wider font-medium">
+                      ID
+                    </span>
+                    <code className="font-mono text-[11px] truncate bg-muted/50 px-1.5 py-0.5 rounded">
+                      {profile.id}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyId()}
+                      className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                      aria-label={t("common.buttons.copy")}
+                    >
+                      {copied ? (
+                        <LuClipboardCheck className="size-3.5 text-success" />
+                      ) : (
+                        <LuClipboard className="size-3.5" />
+                      )}
+                    </button>
                   </div>
                 </div>
               </div>
 
-              {/* ID */}
-              <div className="flex items-center gap-2 rounded-md bg-muted/40 px-3 py-2 border border-border">
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0">
-                  ID
-                </span>
-                <span className="font-mono text-xs truncate flex-1">
-                  {profile.id}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyId()}
-                  className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                  aria-label={t("common.buttons.copy")}
-                >
-                  {copied ? (
-                    <LuClipboardCheck className="size-3.5" />
-                  ) : (
-                    <LuClipboard className="size-3.5" />
-                  )}
-                </button>
-              </div>
-
-              {/* 2x2 cards */}
-              <div className="grid grid-cols-2 gap-2">
-                <InfoCard
-                  label={t("profileInfo.fields.group")}
-                  value={groupName ?? t("profileInfo.values.none")}
-                />
-                <InfoCard
-                  label={t("profileInfo.fields.proxyVpn")}
-                  value={networkLabel}
-                />
-                <InfoCard
-                  label={t("profileInfo.fields.tags")}
-                  value={
-                    hasTags
+              {/* Stats cards grid (2x2 layout) */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-card border border-border p-4 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+                    <LuGroup className="size-3.5" />
+                    {t("profileInfo.fields.group")}
+                  </div>
+                  <span className="text-sm font-medium">
+                    {groupName ?? t("profileInfo.values.none")}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-card border border-border p-4 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+                    <LuGlobe className="size-3.5" />
+                    {t("profileInfo.fields.proxyVpn")}
+                  </div>
+                  <span className="text-sm font-medium">{networkLabel}</span>
+                </div>
+                <div className="rounded-xl bg-card border border-border p-4 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+                    <LuPuzzle className="size-3.5" />
+                    {t("profileInfo.fields.tags")}
+                  </div>
+                  <span className="text-sm font-medium truncate">
+                    {hasTags
                       ? (profile.tags ?? []).join(", ")
-                      : t("profileInfo.values.none")
-                  }
-                />
-                <InfoCard
-                  label={t("profileInfo.fields.note")}
-                  value={
-                    hasNote
+                      : t("profileInfo.values.none")}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-card border border-border p-4 flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+                    <LuClipboard className="size-3.5" />
+                    {t("profileInfo.fields.note")}
+                  </div>
+                  <span className="text-sm font-medium truncate">
+                    {hasNote
                       ? (profile.note ?? "")
-                      : t("profileInfo.values.none")
-                  }
-                />
+                      : t("profileInfo.values.none")}
+                  </span>
+                </div>
               </div>
 
-              {/* Activity */}
-              <div className="mt-1 flex flex-col gap-1.5">
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              {/* Activity section */}
+              <div className="rounded-xl bg-card border border-border p-4">
+                <h4 className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-3">
                   {t("profileInfo.sections.activity")}
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <InfoCard
-                    label={t("profileInfo.fields.lastLaunched")}
-                    value={
-                      isRunning
-                        ? t("profileInfo.values.activeNow")
-                        : profile.last_launch
-                          ? formatRelativeTime(profile.last_launch)
-                          : t("profileInfo.values.never")
-                    }
-                  />
+                </h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex items-center gap-3 rounded-lg bg-background/80 px-3 py-2.5">
+                    <div className="rounded-lg bg-muted p-1.5 shrink-0">
+                      <LuRefreshCw className="size-3.5 text-muted-foreground" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-muted-foreground">
+                        {t("profileInfo.fields.lastLaunched")}
+                      </p>
+                      <p className="text-sm font-medium mt-0.5">
+                        {isRunning
+                          ? t("profileInfo.values.activeNow")
+                          : profile.last_launch
+                            ? formatRelativeTime(profile.last_launch)
+                            : t("profileInfo.values.never")}
+                      </p>
+                    </div>
+                  </div>
                   <LocalDataTransferCard profileId={profile.id} t={t} />
                 </div>
               </div>
 
+              {/* Quick Actions */}
+              <div className="rounded-xl bg-card border border-border p-4">
+                <h4 className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-3">
+                  {t("profileInfo.quickActions")}
+                </h4>
+                <div className="flex flex-wrap gap-2">
+                  {visibleActions.slice(0, 6).map((action, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={action.disabled}
+                      onClick={action.onClick}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium border transition-colors duration-150",
+                        action.destructive
+                          ? "border-destructive/20 text-destructive hover:bg-destructive/10"
+                          : "border-border text-muted-foreground hover:text-foreground hover:bg-accent/40",
+                        action.disabled && "opacity-50 pointer-events-none",
+                      )}
+                    >
+                      {action.icon}
+                      {action.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {profile.created_by_email && (
-                <div className="rounded-md bg-muted/40 border border-border px-3 py-2">
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                <div className="rounded-xl bg-card border border-border p-4">
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
                     {t("sync.team.title")}
                   </p>
-                  <p className="text-sm mt-0.5">
+                  <p className="text-sm mt-1">
                     {t("sync.team.createdBy", {
                       email: profile.created_by_email,
                     })}
@@ -962,14 +1039,14 @@ function _SectionPlaceholder({
   hint?: string;
 }) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-sm font-semibold">
+    <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-3">
+      <div className="flex items-center gap-2 text-lg font-semibold">
         {icon}
         {title}
       </div>
-      <p className="text-xs text-muted-foreground">{description}</p>
+      <p className="text-sm text-muted-foreground">{description}</p>
       {hint && (
-        <div className="rounded-md bg-muted/40 border border-border px-3 py-2 text-xs">
+        <div className="rounded-lg bg-muted/40 border border-border px-3 py-2 text-sm">
           {hint}
         </div>
       )}
@@ -977,7 +1054,7 @@ function _SectionPlaceholder({
         size="sm"
         onClick={onAction}
         disabled={disabled}
-        className="self-start h-7 text-xs"
+        className="self-start h-9 rounded-lg text-sm"
       >
         {actionLabel}
       </Button>
@@ -1061,12 +1138,14 @@ function LaunchHookEditor({
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-sm font-semibold">
-        <LuLink className="size-4" />
-        {t("profileInfo.sections.launchHook")}
+    <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <LuLink className="size-5 text-primary" />
+        <h3 className="text-lg font-semibold">
+          {t("profileInfo.sections.launchHook")}
+        </h3>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t("profileInfo.sectionDesc.launchHook")}
       </p>
       <Input
@@ -1145,16 +1224,18 @@ function SyncSectionInline({
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-sm font-semibold">
-        <LuRefreshCw className="size-4" />
-        {t("profileInfo.sections.sync")}
+    <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <LuRefreshCw className="size-5 text-primary" />
+        <h3 className="text-lg font-semibold">
+          {t("profileInfo.sections.sync")}
+        </h3>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t("profileInfo.sectionDesc.sync")}
       </p>
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0">
+      <div className="flex items-center gap-3">
+        <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium shrink-0">
           {t("profileInfo.fields.syncMode")}
         </span>
         <Select
@@ -1177,11 +1258,11 @@ function SyncSectionInline({
         </Select>
       </div>
       {syncStatus && (
-        <div className="rounded-md bg-muted/40 border border-border px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+        <div className="rounded-lg bg-muted/40 border border-border px-4 py-3">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
             {t("profileInfo.fields.syncStatus")}
           </p>
-          <p className="text-sm mt-0.5">{syncStatus.status}</p>
+          <p className="text-sm mt-1">{syncStatus.status}</p>
           {syncStatus.error && (
             <p className="text-xs text-destructive mt-1">{syncStatus.error}</p>
           )}
@@ -1260,17 +1341,19 @@ function NetworkSectionInline({
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-sm font-semibold">
-        <LuGlobe className="size-4" />
-        {t("profileInfo.sections.network")}
+    <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <LuGlobe className="size-5 text-primary" />
+        <h3 className="text-lg font-semibold">
+          {t("profileInfo.sections.network")}
+        </h3>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t("profileInfo.sectionDesc.network")}
       </p>
 
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 w-12">
+      <div className="flex items-center gap-3">
+        <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium shrink-0">
           {t("profileInfo.fields.proxy")}
         </span>
         <Select
@@ -1296,8 +1379,8 @@ function NetworkSectionInline({
         </Select>
       </div>
 
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 w-12">
+      <div className="flex items-center gap-3">
+        <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium shrink-0">
           {t("profileInfo.fields.vpn")}
         </span>
         <Select
@@ -1393,16 +1476,18 @@ function ExtensionsSectionInline({
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-sm font-semibold">
-        <LuPuzzle className="size-4" />
-        {t("profileInfo.sections.extensions")}
+    <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <LuPuzzle className="size-5 text-primary" />
+        <h3 className="text-lg font-semibold">
+          {t("profileInfo.sections.extensions")}
+        </h3>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t("profileInfo.sectionDesc.extensions")}
       </p>
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 w-16">
+      <div className="flex items-center gap-3">
+        <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium shrink-0">
           {t("profileInfo.fields.extensionGroup")}
         </span>
         <Select
@@ -1482,27 +1567,29 @@ function CookiesSectionInline({
   const domains = stats?.domains ?? [];
 
   return (
-    <div className="flex flex-col gap-3 min-h-0 flex-1">
-      <div className="flex items-center gap-2 text-sm font-semibold">
-        <LuCookie className="size-4" />
-        {t("profileInfo.sections.cookies")}
+    <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4 min-h-0 flex-1">
+      <div className="flex items-center gap-2">
+        <LuCookie className="size-5 text-primary" />
+        <h3 className="text-lg font-semibold">
+          {t("profileInfo.sections.cookies")}
+        </h3>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t("profileInfo.sectionDesc.cookies")}
       </p>
       {isRunning ? (
-        <div className="rounded-md bg-muted/40 border border-border px-3 py-2">
-          <p className="text-xs text-muted-foreground">
+        <div className="rounded-lg bg-muted/40 border border-border px-4 py-3">
+          <p className="text-sm text-muted-foreground">
             {t("profileInfo.cookies.runningNotice")}
           </p>
         </div>
       ) : (
         <>
-          <div className="rounded-md bg-muted/40 border border-border px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <div className="rounded-lg bg-muted/40 border border-border px-4 py-3">
+            <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
               {t("profileInfo.fields.cookieCount")}
             </p>
-            <p className="text-sm mt-0.5">
+            <p className="text-base font-semibold mt-1">
               {isLoading
                 ? t("profileInfo.values.loading")
                 : stats
@@ -1511,13 +1598,13 @@ function CookiesSectionInline({
             </p>
           </div>
           {domains.length > 0 && (
-            <div className="rounded-md bg-muted/40 border border-border flex flex-col min-h-0 flex-1 overflow-hidden">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground px-3 py-2 border-b border-border shrink-0">
+            <div className="rounded-lg bg-muted/40 border border-border flex flex-col min-h-0 flex-1 overflow-hidden">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium px-4 py-2 border-b border-border shrink-0">
                 {t("profileInfo.cookies.domainsHeader", {
                   count: domains.length,
                 })}
               </p>
-              <ul className="text-xs px-3 py-2 overflow-y-auto flex-1 space-y-1">
+              <ul className="text-sm px-4 py-2 overflow-y-auto flex-1 space-y-1">
                 {domains.map((d) => (
                   <li
                     key={d.domain}
@@ -1532,7 +1619,7 @@ function CookiesSectionInline({
               </ul>
             </div>
           )}
-          {error && <p className="text-xs text-destructive">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
         </>
       )}
     </div>
@@ -1580,12 +1667,14 @@ function FingerprintSectionInline({
 
   if (!isCamoufox && !isWayfern) {
     return (
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <LuFingerprint className="size-4" />
-          {t("profileInfo.sections.fingerprint")}
+      <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <LuFingerprint className="size-5 text-primary" />
+          <h3 className="text-lg font-semibold">
+            {t("profileInfo.sections.fingerprint")}
+          </h3>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {t("profileInfo.fingerprint.notSupported")}
         </p>
       </div>
@@ -1634,12 +1723,14 @@ function FingerprintSectionInline({
   const dirty = current !== initial;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-sm font-semibold">
-        <LuFingerprint className="size-4" />
-        {t("profileInfo.sections.fingerprint")}
+    <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <LuFingerprint className="size-5 text-primary" />
+        <h3 className="text-lg font-semibold">
+          {t("profileInfo.sections.fingerprint")}
+        </h3>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t("profileInfo.sectionDesc.fingerprint")}
       </p>
 
@@ -1822,12 +1913,14 @@ function SecuritySectionInline({
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-sm font-semibold">
-        <LuKey className="size-4" />
-        {t("profileInfo.sections.security")}
+    <div className="rounded-xl bg-card border border-border p-6 flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <LuKey className="size-5 text-primary" />
+        <h3 className="text-lg font-semibold">
+          {t("profileInfo.sections.security")}
+        </h3>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {profile.password_protected
           ? t("profileInfo.security.protected")
           : t("profileInfo.security.unprotected")}

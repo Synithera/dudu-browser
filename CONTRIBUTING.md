@@ -1,4 +1,4 @@
-# Contributing to Donut Browser
+# Contributing to Dudu Browser
 
 Contributions are welcome! To start working on an issue, leave a comment indicating you're taking it on.
 
@@ -91,7 +91,7 @@ codeql database analyze /tmp/codeql-rust --format=sarifv2.1.0 --output=/tmp/rust
 - **Frontend**: Next.js (React) — `src/`
 - **Backend**: Tauri (Rust) — `src-tauri/src/`
 - **Proxy Worker**: Detached process for proxy tunneling — `src-tauri/src/bin/proxy_server.rs`
-- **Sync**: Cloud sync via S3-compatible storage — `src-tauri/src/sync/`, `donut-sync/`
+- **Sync**: Cloud sync via S3-compatible storage — `src-tauri/src/sync/`, `dudu-sync/`
 - **Browsers**: Camoufox (Firefox-based) and Wayfern (Chromium-based)
 
 ## Getting Help

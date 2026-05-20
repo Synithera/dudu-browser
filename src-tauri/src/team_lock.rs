@@ -281,10 +281,6 @@ pub async fn acquire_team_lock_if_needed(
   if !profile.is_sync_enabled() {
     return Ok(());
   }
-  if !CLOUD_AUTH.has_active_paid_subscription().await {
-    return Ok(());
-  }
-
   // Ensure lock manager is connected
   if !PROFILE_LOCK.is_connected().await {
     PROFILE_LOCK.connect().await;
@@ -306,9 +302,6 @@ pub async fn acquire_team_lock_if_needed(
 /// Release profile lock if profile is sync-enabled and user has a paid subscription.
 pub async fn release_team_lock_if_needed(profile: &crate::profile::BrowserProfile) {
   if !profile.is_sync_enabled() {
-    return;
-  }
-  if !CLOUD_AUTH.has_active_paid_subscription().await {
     return;
   }
 

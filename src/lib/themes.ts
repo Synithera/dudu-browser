@@ -35,8 +35,42 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   {
-    id: "donut-mono",
-    name: "Donut Mono",
+    id: "dudu-light",
+    name: "Dudu Light",
+    // Source: designs/friendly_tech_system/DESIGN.md - "Friendly Tech System"
+    // Light, approachable palette with soft blue primary and orange accent for CTAs.
+    colors: {
+      "--background": "#f9f9f9",
+      "--foreground": "#1a1c1c",
+      "--card": "#ffffff",
+      "--card-foreground": "#1a1c1c",
+      "--popover": "#ffffff",
+      "--popover-foreground": "#1a1c1c",
+      "--primary": "#005ea1",
+      "--primary-foreground": "#ffffff",
+      "--secondary": "#835500",
+      "--secondary-foreground": "#ffffff",
+      "--muted": "#eeeeee",
+      "--muted-foreground": "#414751",
+      "--accent": "#feae2c",
+      "--accent-foreground": "#6b4500",
+      "--destructive": "#ba1a1a",
+      "--destructive-foreground": "#ffffff",
+      "--success": "#1a7f37",
+      "--success-foreground": "#ffffff",
+      "--warning": "#bf8700",
+      "--warning-foreground": "#ffffff",
+      "--border": "#c1c7d2",
+      "--chart-1": "#005ea1",
+      "--chart-2": "#1a7f37",
+      "--chart-3": "#feae2c",
+      "--chart-4": "#835500",
+      "--chart-5": "#717782",
+    },
+  },
+  {
+    id: "dudu-mono",
+    name: "Dudu Mono",
     colors: {
       "--background": "#070707",
       "--foreground": "#ffffff",

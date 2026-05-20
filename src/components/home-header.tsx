@@ -3,14 +3,11 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { GoPlus } from "react-icons/go";
 import { LuChevronLeft, LuChevronRight, LuSearch, LuX } from "react-icons/lu";
 import { getCurrentOS } from "@/lib/browser-utils";
 import { cn } from "@/lib/utils";
 import type { GroupWithCount } from "@/types";
-import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 const HOLD_MS = 150;
 const DRAG_THRESHOLD_PX = 3;
@@ -26,7 +23,6 @@ const isTextInputTarget = (target: EventTarget | null): boolean => {
 const ALL_FILTER_ID = "__all__";
 
 interface Props {
-  onCreateProfileDialogOpen: (open: boolean) => void;
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   groups: GroupWithCount[];
@@ -37,7 +33,6 @@ interface Props {
 }
 
 const HomeHeader = ({
-  onCreateProfileDialogOpen,
   searchQuery,
   onSearchQueryChange,
   groups,
@@ -315,25 +310,10 @@ const HomeHeader = ({
         </div>
       )}
 
-      {showProfileToolbar && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="shrink-0">
-              <Button
-                size="sm"
-                onClick={() => {
-                  onCreateProfileDialogOpen(true);
-                }}
-                className="flex gap-1.5 items-center h-7 px-2.5 text-xs"
-              >
-                <GoPlus className="size-3.5" />
-                {t("header.newProfile")}
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{t("header.createProfile")}</TooltipContent>
-        </Tooltip>
-      )}
+      {/*
+      "Create Profile" moved to the sidebar — this toolbar now only
+      holds search, group filters, and the page title.
+      */}
     </div>
   );
 };
