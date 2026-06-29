@@ -3328,6 +3328,19 @@ mod tests {
       _ => panic!("Expected Parsed"),
     }
 
+    // host:port:user:pass format with a domain and provider-style credentials
+    let results = ProxyManager::parse_txt_proxies("snf1.tunproxy.com:24806:nqHMWA:TBZB4jrB\n");
+    match &results[0] {
+      ProxyParseResult::Parsed(p) => {
+        assert_eq!(p.proxy_type, "http");
+        assert_eq!(p.host, "snf1.tunproxy.com");
+        assert_eq!(p.port, 24806);
+        assert_eq!(p.username.as_deref(), Some("nqHMWA"));
+        assert_eq!(p.password.as_deref(), Some("TBZB4jrB"));
+      }
+      _ => panic!("Expected Parsed"),
+    }
+
     // Comments and empty lines should be skipped
     let results = ProxyManager::parse_txt_proxies("# comment\n\n  \n1.2.3.4:80\n");
     assert_eq!(results.len(), 1);

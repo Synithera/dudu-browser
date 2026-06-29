@@ -1,6 +1,7 @@
 "use client";
 
 import { invoke } from "@tauri-apps/api/core";
+import type { ClipboardEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -21,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { StoredProxy } from "@/types";
+import type { ProxyParseResult, StoredProxy } from "@/types";
 import { RippleButton } from "./ui/ripple";
 
 interface ProxyFormData {
@@ -47,6 +48,15 @@ const DEFAULT_FORM: ProxyFormData = {
   username: "",
   password: "",
 };
+
+function isPlausibleCombinedProxyString(value: string) {
+  const trimmed = value.trim();
+  return (
+    trimmed.length > 0 &&
+    !trimmed.includes("\n") &&
+    (trimmed.includes("://") || trimmed.split(":").length >= 2)
+  );
+}
 
 export function ProxyFormDialog({
   isOpen,
@@ -141,6 +151,57 @@ export function ProxyFormDialog({
     }
   }, [isSubmitting, onClose]);
 
+  const handleHostPaste = useCallback(
+    async (event: ClipboardEvent<HTMLInputElement>) => {
+      const pastedText = event.clipboardData.getData("text");
+
+      if (!isPlausibleCombinedProxyString(pastedText)) {
+        return;
+      }
+
+      const input = event.currentTarget;
+      const selectionStart = input.selectionStart ?? input.value.length;
+      const selectionEnd = input.selectionEnd ?? input.value.length;
+      const fallbackHost =
+        input.value.slice(0, selectionStart) +
+        pastedText +
+        input.value.slice(selectionEnd);
+
+      event.preventDefault();
+
+      try {
+        const results = await invoke<ProxyParseResult[]>("parse_txt_proxies", {
+          content: pastedText,
+        });
+        const result = results.length === 1 ? results[0] : null;
+
+        if (result?.status !== "parsed") {
+          setForm((currentForm) => ({
+            ...currentForm,
+            host: fallbackHost,
+          }));
+          return;
+        }
+
+        setForm((currentForm) => ({
+          ...currentForm,
+          proxy_type: result.proxy_type,
+          host: result.host,
+          port: result.port,
+          username: result.username ?? "",
+          password: result.password ?? "",
+        }));
+      } catch (error) {
+        console.error("Failed to parse pasted proxy:", error);
+        setForm((currentForm) => ({
+          ...currentForm,
+          host: fallbackHost,
+        }));
+      }
+    },
+    [],
+  );
+
   const isFormValid =
     form.name.trim() &&
     form.host.trim() &&
@@ -203,6 +264,7 @@ export function ProxyFormDialog({
                 onChange={(e) => {
                   setForm({ ...form, host: e.target.value });
                 }}
+                onPaste={handleHostPaste}
                 placeholder={t("proxies.form.hostPlaceholder")}
                 disabled={isSubmitting}
               />
